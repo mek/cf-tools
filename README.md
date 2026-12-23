@@ -1,13 +1,91 @@
 # cf-tools
-Configuration Tools
 
-Cf is a system configuration tool. Inspired by cfengine it provides convergent
-manipulations of files, but adds a modular mechanism for building higher level
-configuration operations, for example manipulating user accounts or cron
-entries.
+A convergent configuration tool in the cfengine lineage. Pure Perl 5, no
+required CPAN dependencies. Manages files, directories, links, packages,
+services, and user accounts through a modular extension system.
 
-* Mat Kovach <mkovach@alal.com>
+## Non-goals
 
-Well, somebody had to take over ... :) 
+- Not a replacement for cfengine, Puppet, Chef, or Ansible.
+- Not a build system. The `cfbuild`/`build.py` subsystem was removed; a
+  replacement build engine is planned but not yet implemented.
+- Not Windows software. POSIX only: Linux, macOS, BSD.
 
+## Prerequisites
 
+- Perl 5 (5.26+ recommended; developed on 5.42)
+- No required CPAN modules. Optional modules enable extra features:
+  - `File::Chmod` — symbolic mode strings (e.g. `g+w`)
+  - `LWP` / `Crypt::SSLeay` / `IO::Socket::SSL` — URL fetching
+  - `Digest::MD5` — MD5 checksums
+  - `String::CRC::Cksum` — external checksum comparison
+
+## Quick start
+
+Run from a scratch tree without touching system state:
+
+```sh
+SCRATCH=$(mktemp -d)
+mkdir -p "$SCRATCH/vardir" "$SCRATCH/inputs" "$SCRATCH/work"
+
+# Dry run: create a file (reports what would happen, changes nothing)
+CF_VARDIR="$SCRATCH/vardir" CF_PATH="$SCRATCH/inputs" \
+    perl cf/bin/cf -n file "$SCRATCH/work/testfile"
+
+# Actually create the file
+CF_VARDIR="$SCRATCH/vardir" CF_PATH="$SCRATCH/inputs" \
+    perl cf/bin/cf file "$SCRATCH/work/testfile"
+
+# Copy a file
+echo "hello" > "$SCRATCH/work/source.txt"
+CF_VARDIR="$SCRATCH/vardir" CF_PATH="$SCRATCH/inputs" \
+    perl cf/bin/cf copy "$SCRATCH/work/source.txt" "$SCRATCH/work/dest.txt"
+
+rm -rf "$SCRATCH"
+```
+
+## Tree layout
+
+```
+cf/
+  bin/
+    cf              Main tool (single file, ~4300 lines, 7 packages)
+    test-cf         Test suite (Test::More, 116 tests)
+    test-cflock     Lock test helper
+    cf-tune         Checksum benchmark harness
+    rel             POSIX sh release-tree snapshot tool
+    COPYING         GPLv2 text (historical, see LICENSE)
+  lib/cf/
+    account/        User and group management module
+    aptpkg/         apt/dpkg package module
+    package/        Package dispatcher (yumpkg or aptpkg)
+    sysvinit/       SysV init service control + init-template
+    yumpkg/         yum package module (old-style configure.pl)
+docs/
+    config-format.md    Configuration file formats
+    writing-modules.md  Module authoring guide (skeleton)
+LICENSE             GPLv3 text
+```
+
+## Documentation
+
+| File | Contents |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Rules for AI agents working in this repository |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Package structure, module contract, state layout |
+| [TESTING.md](TESTING.md) | How to run tests, what they cover, known gaps |
+| [ROADMAP.md](ROADMAP.md) | Planned work (proposals, not commitments) |
+| [STATUS.md](STATUS.md) | Current objective, verified results, next steps |
+| [CHANGELOG.md](CHANGELOG.md) | Release history (none yet — starts at Unreleased) |
+| [docs/config-format.md](docs/config-format.md) | Configuration file formats |
+| [docs/writing-modules.md](docs/writing-modules.md) | Module authoring guide |
+
+## License
+
+GPLv3 (see `LICENSE`). Source file headers say "version 2 or later" —
+license reconciliation is an open decision (see `ROADMAP.md`).
+
+## Author
+
+Original code by Martin Andrews (2003-2014). Currently maintained by
+Mat Kovach.
