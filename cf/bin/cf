@@ -36,10 +36,8 @@
 # dryrun changes.
 #
 # Backups with undo support (almost complete)
-#
-# Windows support - including registry manipulation
 
-# TODO !!!
+# TODO!!!
 #
 # Better checksum support (SHA?)
 #
@@ -115,18 +113,10 @@ BEGIN {
 #-----
 # Globals
 
-# Boolean: true if microsoft windows platform. Otherwise, a posix system is
-# assumed.
-
-my $is_win = ($^O eq 'MSWin32' || $^O eq 'cygwin');
-
 # Is this the root user (or equivalent).
-# Controls config settings, not special privileges, so we dont have
-# to be too thorough (important be cause the check under windows
-# is rather fuzzy)
+# Controls config settings, not special privileges.
 
-my $is_root = ($UID == 0)
-	|| ($is_win && ($ENV{USERNAME} eq "Administrator" || $UID == 500));
+my $is_root = ($UID == 0);
 
 # Where to store our state files.
 
@@ -158,25 +148,6 @@ my %flags = (
 # through the motions and reporting what would be done.)
 
 my $update;
-
-# Root of UNIX filesystem - under windows, will be replaced with the
-# (windows) path to the cygwin root.
-
-my $rootdir = '';
-if ($is_win) {
-    if (defined $ENV{CYGROOT}) {
-	$rootdir = $ENV{CYGROOT};
-    } elsif (-f "$vardir/cygroot") {
-	$rootdir = RawReadFile("$vardir/cygroot");
-	chomp($rootdir);
-    } else {
-	$rootdir = ReadCommand('cygpath -w /');
-	$rootdir =~ s/\s*$//; # Trim trailing white space
-	RealWriteFile("$vardir/cygroot", $rootdir);
-    }
-    $ENV{CYGROOT}= $rootdir;
-
-}
 
 # Maximum series of links to follow to find a real target (to avoid infinite
 # link loops).
@@ -516,75 +487,6 @@ sub SetFlagsFromHash(%) {
     }
 }
 
-
-# Convert native-OS or perl-style file path to cygwin-style path.
-
-sub CygPath($) {
-    my ($path) = @_;
-
-    if ($is_win) {
-	$path =~ s{\\}{/}g;
-	$path =~ s{^([a-zA-Z]):/}{/cygdrive/$1/};
-    }
-    return $path;
-}
-
-sub cygpath {
-    my ($optref, $path) = get_options({}, @_);
-    return CygPath($path);
-}
-push(@EXPORT, '&cygpath');
-string_op('cygpath');
-
-# Convert cygwin-style file path to perl-style path.
-
-sub UncygPath($) {
-    my ($path) = @_;
-
-    if ($is_win) {
-	# Replacing /cygdrive/*/ with *:/
-
-	$path =~ s{^/cygdrive/([a-zA-Z])/}{$1:/};
-
-	if ( $path =~ m{^/[^/]} ) {
-	    # Path is relative to UNIX (cygwin) root - prepend the root
-	    # directory.
-	    $path = $rootdir . $path;
-	}
-    }
-    return $path;
-}
-
-# Convert perl-style or cygwin-style file path to native OS file path.
-
-sub SysPath($) {
-    my ($path) = @_;
-
-    if ($is_win) {
-	$path = UncygPath($path);
-	$path =~ s{/}{\\}g;
-    }
-    return $path;
-}
-
-sub syspath {
-    my ($optref, $path) = get_options({}, @_);
-    return SysPath($path);
-}
-push(@EXPORT, '&syspath');
-string_op('syspath');
-
-# Convert native OS file path to perl-style path (replace any backslashes
-# with forward slashes).
-
-sub UnsysPath($) {
-    my ($path) = @_;
-
-    if ($is_win) {
-	$path =~ s{\\}{/}g;
-    }
-    return $path;
-}
 
 #-------
 # Introspective help
@@ -945,179 +847,6 @@ sub all {
 	die("failed to configure: ", join(" ", @failed), "\n");
     }
 }
-
-
-#----------------------------------------------------------------------
-# Windows Registry utility routines.
-
-# Get reference to named (relative to root) key in registry. Returns key
-# reference.
-
-sub get_registry($) {
-    my ($optref, $path) = get_options({}, @_);
-
-    if (!defined $Cf::Registry) {
-	# Load registry.
-
-	require Win32;
-	require Win32::TieRegistry;
-	import Win32::TieRegistry(Delimiter => '/', SplitMultis => 1);
-    }
-
-    # I have to use the fully qualified name for Registry as it is
-    # dynamically imported - is there some way to avoid coding in the
-    # package name here?
-    my $key = $Cf::Registry->{$path} 
-	or die "can't open registry key, $path: $^E\n";
-
-    return $key;
-}
-push(@EXPORT, '&get_registry');
-
-# !!! Stupid perl - TieRegistry does an eval in its DESTROY method to any of
-# those onjects on your stack can cause exceptions to be mysteriously lost!!
-# So keep the keys in globals.
-my $setreg_key;
-
-sub setregistry {
-    my ($optref, $path, $val) = get_options( {TYPE => \&parse_string,}, @_);
-    my $type = $optref->{TYPE} || "SZ";
-    my $keypath = dirname($path);
-    my $name = basename($path);
-    $setreg_key = get_registry($keypath);
-    set_registry($setreg_key, $name, $val, "REG_$type");
-}
-push(@EXPORT, '&setregistry');
-
-# Set registry values as defined in source file.
-
-my $loadreg_key;
-sub loadregistry {
-    my ($optref, $path) = get_options( {}, @_);
-    my $lnum = 0;
-    foreach my $line (split("\n", ReadFile($path))) {
-	$lnum += 1;
-
-	next if $line =~ /^\s*$/; # skip empty lines
-	next if $line =~ /^#/; # skip comments
-
-	if ($line =~ /^\[(.*)\]$/) {
-	    # New group - update base key location
-	    $loadreg_key = get_registry($1);
-	    die "unknown registry key: $1" unless defined $loadreg_key;
-	    next;
-	}
-
-	my ($name, $x, $type, $val)
-		= ($line =~ /^([^=]*)\s*=\s*((\w+):)?(.*)/)
-		or die "bad line in reg file: $path:$lnum\n";
-	$type = defined($type) ? "REG_".uc($type) : "REG_SZ";
-	set_registry($loadreg_key, $name, $val, $type);
-    }
-}
-push(@EXPORT, '&loadregistry');
-
-# Usage: SetRegistry($key, $name, $value, $type)
-# Make sure registry item has specified value/type. Create ancestral subkeys
-# as required.
-
-sub set_registry($$$$) {
-    my ($key, $name, $value, $type) = @_;
-    my $keypath = $key->Path();
-    my $message = "setting $keypath$name to ";
-    my ($delim) = $key->GetOptions('Delimiter');
-
-    # If registry type is dword, make sure value is hexadecimal formatted.
-
-    if ($type eq 'REG_DWORD' && $value !~ /^0x/) {
-	$value = sprintf("0x%4.4x", $value);
-    }
-
-    # Check if current value matches desired one - if so return, otherwise
-    # append to message saying what the new and old values are.
-
-    if ($type eq 'REG_MULTI_SZ') {
-	debug("checking that $keypath$name is @{$value}");
-	my $oldref = $key->{$name};
-	if (defined($oldref)) {
-	    return if (join("\0", @{$value}) eq join("\0", @{$oldref}));
-	} else {
-	    $oldref = [];
-	}
-	$message .= "@{$value} ($type) (old was @{$oldref})";
-    } else {
-	debug("checking that $keypath$name is $value");
-	my $old = $key->{$name};
-	if (defined($old)) {
-	    if ($type eq 'REG_DWORD') {
-		return if ( hex($old) == hex($value) );
-	    } else {
-		return if ( $old eq $value );
-	    }
-	} else {
-	    $old = '';
-	}
-	$message .= "$value ($type) (old was $old)";
-    }
-
-    # Split name into list of subkeys and the item name.
-
-    my @subkeys = split($delim, $name);
-    my $item = pop(@subkeys);
-
-    # Inform what keys will be created.
-
-    my $subpath = '';
-    foreach my $subkey (@subkeys) {
-	$subpath .= $subkey . $delim;
-	if ( !defined($key->{$subpath}) ) {
-	    MarkChange("creating registry key $keypath$subpath");
-	}
-    }
-    MarkChange($message);
-
-    return unless ( $update );
-
-    foreach my $subkey (@subkeys) {
-	my $nextkey = $key->{"$subkey$delim"};
-	if (!defined($nextkey)) {
-	    $nextkey = $key->CreateKey($subkey)
-		    or die "failed to create registry key, $subkey: $^E\n";
-	}
-	$key = $nextkey;
-    }
-    $key->SetValue($item, $value, $type)
-	    or die "failed to set registry, $item/$value: $^E\n";
-}
-push(@EXPORT, '&set_registry');
-
-# Delete specified item from registry.
-
-sub delete_registry($$) {
-    my ($key, $name) = @_;
-
-    return if !defined($key->{$name});
-
-    MarkChange("deleting ", $key->Path(), $name);
-    return unless ( $update );
-
-    delete $key->{$name};
-}
-push(@EXPORT, '&delete_registry');
-
-# Flush all registry updates, and perform a 'RegFlushKey' on the specified
-# registry key.
-
-sub flush_registry($) {
-    my ($key) = @_;
-
-    Debug("flushing ", $key->Path());
-    return unless ( $update );
-
-    $Cf::Registry->Flush();
-    $key->RegFlushKey();
-}
-push(@EXPORT, '&flush_registry');
 
 
 #----------------------------------------------------------------------
@@ -1810,8 +1539,8 @@ sub MoveTemp($$%) {
         if (!lstat($tmp)) {
             die "temp file $tmp disappeared while updating $target\n";
         }
-	# Try moving target out of the way instead of deleting (if this is
-	# cygwin may be locked by nasty OS).
+	# Try moving target out of the way instead of deleting (the target
+	# may be locked by the OS).
 	$old = MoveOld($target, %opts);
 	$rc = rename($tmp, $target);
 	
@@ -1836,12 +1565,7 @@ sub CheckType($$%) {
 
 sub IsAbsolute($) {
     my ($path) = @_;
-    if ($is_win) {
-	$path = UnsysPath($path);
-	return ( $path =~ m{^[A-Za-z]:/} || $path =~ m{^/} );
-    } else {
-	return ( $path =~ m{^/} );
-    }
+    return ( $path =~ m{^/} );
 }
 # ???
 #sub is_absolute($) {
@@ -3627,7 +3351,6 @@ sub get_uname() {
     if (! defined $uname) {
 	$uname = `uname`;
 	chomp($uname);
-	$uname = 'CYGWIN' if ($uname =~ /^CYGWIN_/);
 
 	$ENV{CF_UNAME} = $uname;
     }
@@ -3638,8 +3361,7 @@ string_op('get_uname');
 
 # Get operating system - !!! somewhat reluctantly added - isnt their some
 # standard I can be using here instead of my owm classification? (other than
-# uname which does not give enough (or consistent enough) info for linux or
-# windows)
+# uname which does not give enough (or consistent enough) info for linux)
 
 my %os = split(':', $ENV{CF_OS});
 
@@ -3653,52 +3375,43 @@ sub getos {
 	my $version = 'unknown';
 	my $cpu = 'unknown';
 	my $platform;
-	if ($is_win) {
-	    require Win32;
-	    $osname = (Win32::IsWinNT()) ? 'winnt' : 'win32';
-	    my ($junk, $major, $minor, $build, $id) = Win32::GetOSVersion();
-	    $version = "${major}.${minor}";
-	    $cpu = $ENV{'PROCESSOR_ARCHITECTURE'};
-	    $platform = "win-$cpu";
-	} else {
-	    if ( $class eq 'linux' ) {
-		my $rhat_file = '/etc/redhat-release';
-		my $deb_file = '/etc/debian_version';
+	if ( $class eq 'linux' ) {
+	    my $rhat_file = '/etc/redhat-release';
+	    my $deb_file = '/etc/debian_version';
 
-		if ( -f $rhat_file ) {
-		    my $line = ReadFile($rhat_file);
-		    $osname = 'redhat';
-		    if ($line =~ /Red Hat ((Linux Advanced Server)|(Enterprise Linux.*)) release (\d[\d.]*)/) {
-			$osname = 'rhel';
-			$version = $4;
-		    } elsif ($line =~ /Red Hat .*release (\d[\d.]*)/) {
-			$version = $1;
-		    } elsif ($line =~ /Fedora .*release (\d[\d.]*)/) {
-			$osname = 'fedora';
-			$version = $1;
-		    } elsif ($line =~ /CentOS .*release (\d[\d.]*)/) {
-			# Not really Redhat-Enterprise (its Centos),
-			# but it is binary compatible with rhel.
-			$osname = 'rhel';
-			$version = $1;
-		    }
-		} elsif ( -f $deb_file ) {
-		    $osname = 'debian';
-		    $version = ReadFile($deb_file);
+	    if ( -f $rhat_file ) {
+		my $line = ReadFile($rhat_file);
+		$osname = 'redhat';
+		if ($line =~ /Red Hat ((Linux Advanced Server)|(Enterprise Linux.*)) release (\d[\d.]*)/) {
+		    $osname = 'rhel';
+		    $version = $4;
+		} elsif ($line =~ /Red Hat .*release (\d[\d.]*)/) {
+		    $version = $1;
+		} elsif ($line =~ /Fedora .*release (\d[\d.]*)/) {
+		    $osname = 'fedora';
+		    $version = $1;
+		} elsif ($line =~ /CentOS .*release (\d[\d.]*)/) {
+		    # Not really Redhat-Enterprise (its Centos),
+		    # but it is binary compatible with rhel.
+		    $osname = 'rhel';
+		    $version = $1;
 		}
-		($cpu) = split(" ", ReadCommand("uname -m"));
-
-		my ($majorversion) = split(/\./, $version);
-		my ($cpuclass) = ReadCommand("uname -i");
-		chomp($cpuclass);
-		$platform = "$osname-$majorversion-$cpuclass";
-	    } elsif ( $class eq 'aix' ) {
-		$osname = 'aix';
-		($version, $cpu) = split(" ", ReadCommand("uname -vm"));
-	    } else {
-		$osname = $class;
-		($version, $cpu) = split(" ", ReadCommand("uname -rm"));
+	    } elsif ( -f $deb_file ) {
+		$osname = 'debian';
+		$version = ReadFile($deb_file);
 	    }
+	    ($cpu) = split(" ", ReadCommand("uname -m"));
+
+	    my ($majorversion) = split(/\./, $version);
+	    my ($cpuclass) = ReadCommand("uname -i");
+	    chomp($cpuclass);
+	    $platform = "$osname-$majorversion-$cpuclass";
+	} elsif ( $class eq 'aix' ) {
+	    $osname = 'aix';
+	    ($version, $cpu) = split(" ", ReadCommand("uname -vm"));
+	} else {
+	    $osname = $class;
+	    ($version, $cpu) = split(" ", ReadCommand("uname -rm"));
 	}
 	$os{class} = $class;
 	$os{name} = $osname;
@@ -4464,8 +4177,6 @@ cf [I<options>] I<cf-command> [I<comand-options>] [I<arg> ..]
 				    eval `cf initshellmodule $0`
    
    link src dest		Link dest to src
-   loadregistry src		Load (and apply) registry settings from
-   				specified file
    man				Display manual page
    markchange message		log that change occured (not using cf
    				primitives - advanced use only)
@@ -4478,7 +4189,6 @@ cf [I<options>] I<cf-command> [I<comand-options>] [I<arg> ..]
    require module ..		Configure modules (if not already configured)
    run cmd arg ..		Execute external command
    setline path pat line	Make sure file contains line
-   setregistry keypath val	Set specified to value (windows only)
    showlog			Return contents of current log.
    tidy file ..			Remove specified files
    toc dir			Generate table-of-contents for directory
