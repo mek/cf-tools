@@ -8,6 +8,9 @@ Bootstrap the repository: two bounded removals (cfbuild/build.py subsystem,
 Windows administration support) plus governance documentation skeleton and a
 reproducible smoke test. **Status: complete.**
 
+Second unit: bug fixes from code investigation, with regression tests.
+**Status: complete.**
+
 ## Verified results
 
 All commands run on Perl 5.42.3 (x86_64-linux-thread-multi), 2025-12-23.
@@ -106,3 +109,57 @@ differently for each, verified by a smoke test in a scratch tree.
 
 See `ROADMAP.md` for the five open decisions. None were resolved in this
 unit.
+
+---
+
+## Bug Fix Unit (2025-12-23)
+
+### Fixes applied
+
+| # | Issue | Fix |
+|---|---|---|
+| 1 | `initshellmodule` duplicate `my %vars` | Removed stray incomplete line |
+| 2 | Silent backup failure (string in void context) | Changed `or "..."` to `or die "..."` |
+| 3 | Silent GeturlFile copy failure | Changed `or "..."` to `or die "..."` |
+| 4 | Regex false range `[^\w-\/\.]` | Fixed to `[^\w\/.-]` |
+| 5 | "Will not stay shared" closures in MakeTOC | Converted named sub to anonymous coderef |
+| 6 | Precedence issue with `die` in ScriptModule::call | Added parentheses |
+| 7 | Duplicate `%tieinfo` declaration | Removed dead first declaration |
+| 8 | `uname -i` removed from util-linux | Use `$cpu` from `uname -m` |
+| 9 | `@_[0]` / `@args[0]` style | Changed to `$_[0]` / `$args[0]` |
+| 10 | test-cf cygwin dead code | Removed |
+| 11 | `run("yum clean all")` shell injection | Changed to `run("yum", "clean", "all")` |
+| 12 | No TLS verification in GeturlLwp | Added `ssl_opts` with verify_hostname + SSL_verify_mode |
+
+### Validation
+
+| Check | Before | After |
+|---|---|---|
+| `perl -wc cf/bin/cf \| wc -l` | 21 | 6 |
+| `cd cf/bin && perl -I. test-cf` | 116 ok | 130 ok, 0 failures |
+
+Remaining 6 warnings are forward references (CheckFile, Tidy prototypes),
+intentional `copy` redefinition, and intentional File::chmod package variable
+sets. No real bug warnings remain.
+
+### Regression tests added (14 new)
+
+- Encode/Decode round-trip with safe and special characters (4 tests)
+- MakeTOC called twice — verifies no stale closure data (4 tests)
+- getos platform non-empty, no "unknown" (2 tests)
+- gettemp returns valid path (1 test)
+- initshellmodule emits correct shell script (2 tests)
+- geturl file copy failure throws error (1 test)
+
+### Design decisions flagged for principal (not fixed)
+
+- **PERHOST path mismatch**: `LoadHostVars` reads `PERHOST/<host>.ini`,
+  generated `init.sh` expects `PERHOST/<host>/host.ini`. Which layout is
+  canonical?
+- **Old-style module quote escaping**: `sprintf('my $%s = \'%s\';')` breaks
+  on values containing single quotes. Fix requires changing interpolation
+  mechanism.
+- **`aidemgr` shell background**: `run('-sloppy_daemon', "aidemgr ... &")`
+  uses shell `&` for backgrounding. Fixing requires fork/exec restructuring.
+- **`account/cf.pl` Windows dead code**: Extensive Win32/cygwin code is now
+  unreachable. Cleanup is module work stream.

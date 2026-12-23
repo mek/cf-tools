@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 116;
+use Test::More tests => 130;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -592,14 +592,9 @@ ok(Cf::IsExcluded( [
 # get_uname()
 
 {
-    my $un;
-    if ($^O eq 'cygwin') {
-	$un = 'CYGWIN';
-    } else {
-	$un = `uname`;
-	chomp($un);
-    }
-    
+    my $un = `uname`;
+    chomp($un);
+
     is(get_uname(), $un, "get_uname()");
     is($ENV{CF_UNAME}, $un, "get_uname() - environ");
 }
@@ -704,6 +699,83 @@ SKIP: {
     }
 
     unlink($tmp);
+}
+
+# --- Regression tests for bug fixes ---
+
+# Encode()/Decode() — regex character class fix.
+# Old regex [^\w-\/\.] had a false range (\w-). Fixed to [^\w\/.-].
+{
+    is(Cf::Encode("hello-world/foo.txt"), "hello-world/foo.txt",
+	"Encode(): safe chars unchanged (word, hyphen, slash, period)");
+
+    is(Cf::Encode("hello world"), "hello%20world",
+	"Encode(): space is encoded");
+
+    my $orig = "path/to/file-name_v2.0.txt";
+    is(Cf::Decode(Cf::Encode($orig)), $orig,
+	"Encode()/Decode(): round-trip preserves safe string");
+
+    my $tricky = "a b&c=d%e";
+    is(Cf::Decode(Cf::Encode($tricky)), $tricky,
+	"Encode()/Decode(): round-trip preserves special chars");
+}
+
+# MakeTOC closure fix — named sub TocEntry referenced outer lexicals,
+# causing stale data on second call. Converted to anonymous coderef.
+{
+    my $dir1 = "$tmpdir/toc1";
+    my $dir2 = "$tmpdir/toc2";
+    mkdir($dir1) or die $!;
+    mkdir($dir2) or die $!;
+    `echo aaa >$dir1/file_a`;
+    `echo bbb >$dir2/file_b`;
+
+    my $toc1 = Cf::MakeTOC($dir1, {}, 0);
+    my $toc2 = Cf::MakeTOC($dir2, {}, 0);
+
+    like($toc1, qr/file_a/, "MakeTOC(): first call sees file_a");
+    unlike($toc1, qr/file_b/, "MakeTOC(): first call does not see file_b");
+    like($toc2, qr/file_b/, "MakeTOC(): second call sees file_b (closure fix)");
+    unlike($toc2, qr/file_a/, "MakeTOC(): second call does not see file_a (closure fix)");
+
+    Cf::RealRemoveTree($dir1);
+    Cf::RealRemoveTree($dir2);
+}
+
+# getos() platform — uname -i removed from modern util-linux.
+# Fixed to use $cpu from uname -m instead.
+{
+    my $platform = getos("platform");
+    ok(defined $platform && length($platform) > 0,
+	"getos(): platform is non-empty (uname -i fix)");
+    unlike($platform, qr/unknown/i,
+	"getos(): platform does not contain 'unknown' (uname -i fix)");
+}
+
+# gettemp() — @args[0] fixed to $args[0].
+{
+    my $tmp_path = gettemp("$tmpdir/somefile");
+    ok(defined $tmp_path && length($tmp_path) > 0,
+	"gettemp(): returns a non-empty path");
+}
+
+# initshellmodule — duplicate 'my %vars' declaration removed.
+{
+    my $mod_dir = "$tmpdir/testmod";
+    mkdir($mod_dir) or die $!;
+    `echo 'key=value' >$mod_dir/site.ini`;
+    my $script = Cf::initshellmodule("$mod_dir/configure");
+    like($script, qr/CF_SESSION=/, "initshellmodule(): emits CF_SESSION");
+    like($script, qr/key='value'/, "initshellmodule(): emits site.ini vars (duplicate vars fix)");
+    Cf::RealRemoveTree($mod_dir);
+}
+
+# GeturlFile silent failure fix — copy failure now dies instead of
+# silently returning "200".
+{
+    my $result = eval { geturl("file:///nonexistent/source", "$tmpdir/dest") };
+    ok($@, "geturl(): file copy failure throws error (silent failure fix)");
 }
 
 

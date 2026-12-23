@@ -277,6 +277,6 @@ sub BaseInstall {
     }
 
     if (changes($initial)) {
-       run("yum clean all");
+       run("yum", "clean", "all");
     }
 }

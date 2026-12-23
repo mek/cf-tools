@@ -17,7 +17,7 @@ cd cf/bin && prove -I. test-cf
 
 ## What test-cf covers
 
-`test-cf` runs 116 assertions (Test::More) covering core file operations:
+`test-cf` runs 130 assertions (Test::More) covering core file operations:
 
 - Session management (`GetSession`, old session cleanup)
 - Flag management (`SetFlags`, `CF_FLAGS` environment export)
@@ -79,8 +79,12 @@ If `File::Temp` is unavailable, the test script fails at compile time.
 ## Current baseline (2025-12-23, Perl 5.42.3)
 
 ```
-116 tests, 116 ok, 0 failures
+130 tests, 130 ok, 0 failures
 15 skips: 3 "not root", 5 "no File::chmod", 7 "no String::CRC::Cksum"
 ```
 
 Command: `cd cf/bin && perl -I. test-cf`
+
+The 14 additional tests (117-130) are regression tests for bug fixes:
+Encode/Decode round-trip, MakeTOC closure independence, getos platform,
+gettemp, initshellmodule output, and geturl error handling.

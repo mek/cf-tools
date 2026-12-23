@@ -287,7 +287,7 @@ my %parse_opt = (
 sub get_options($@) {
     my $parse_href = shift;
     my %opts = ();
-    while (@_[0] =~ /^-/) {
+    while ($_[0] =~ /^-/) {
 	my ($origopt,$arg) = split('=', shift(@_), 2);
 	my $opt = uc($origopt);
 	last if $opt eq '--';
@@ -1236,7 +1236,6 @@ sub Tie(\%$) {
 
 # Tie hash to database file with BerkeleyDB). Configures locking to avoid
 # trouble with concurrent access.
-my %tieinfo = ();
 sub TieBerkeleyDB(\%$) {
     my ($href, $path) = @_;
 
@@ -1462,7 +1461,7 @@ sub Backup($%) {
 
 	    if ($finfo->nlink != 1 || !link($path, $bpath)) {
 		File::Copy::copy($path, $bpath)
-		    or "failed to backup $path to $bpath: $!\n";
+		    or die "failed to backup $path to $bpath: $!\n";
 	    }
 	}
 
@@ -2538,7 +2537,7 @@ foreach my $byte (0 .. 255) {
 }
 sub Encode($) {
     my ($str) = @_;
-    $str =~ s/[^\w-\/\.]/%$char2hex{$&}/g;
+    $str =~ s/[^\w\/.-]/%$char2hex{$&}/g;
     return $str;
 }
 sub Decode($) {
@@ -2626,7 +2625,13 @@ sub Geturl($;$) {
 	    # Have LWP - use it for all urls
 	    $geturl_ref = \&GeturlLwp;
 	    $gethttp_ref = $geturl_ref;
-	    $lwp_ua = LWP::UserAgent->new(keep_alive=>2);
+	    $lwp_ua = LWP::UserAgent->new(
+		keep_alive => 2,
+		ssl_opts => {
+		    verify_hostname => 1,
+		    SSL_verify_mode => 0x01,  # SSL_VERIFY_PEER
+		},
+	    );
 	}
     }
     if ($url =~ /^file:/) {
@@ -2648,7 +2653,7 @@ sub GeturlFile($;$) {
 	# copy file
 	# !!! Not convergent - should be checking if they are the same.
 	File::Copy::copy($path, $dest)
-		or "failed to copy $path to $dest: $!\n";
+		or die "failed to copy $path to $dest: $!\n";
 	return "200";
     } else {
 	# read file to memory
@@ -2755,7 +2760,7 @@ sub MakeTOC($$$%) {
     my @lines = ();
     my %dirlines = ();
 
-    sub TocEntry {
+    my $toc_entry = sub {
 	my $basename = $_;
 	return if $basename eq '.cftoc';
 
@@ -2807,12 +2812,12 @@ sub MakeTOC($$$%) {
 		@opts);
 	push(@lines, (Encode($relpath).' '.$attrs));
 	push(@{$dirlines{$dirpath}}, (Encode($basename).' '.$attrs));
-    }
+    };
 
     if (-d $dir) {
 	my $wd = cwd();
 	chdir($dir) or die "can't chdir to $dir: $!\n";
-	finddepth({wanted =>\&TocEntry}, '.');
+	finddepth({wanted => $toc_entry}, '.');
 	chdir($wd) or die "can't chdir to $wd: $!\n";
     }
 
@@ -3403,9 +3408,7 @@ sub getos {
 	    ($cpu) = split(" ", ReadCommand("uname -m"));
 
 	    my ($majorversion) = split(/\./, $version);
-	    my ($cpuclass) = ReadCommand("uname -i");
-	    chomp($cpuclass);
-	    $platform = "$osname-$majorversion-$cpuclass";
+	    $platform = "$osname-$majorversion-$cpu";
 	} elsif ( $class eq 'aix' ) {
 	    $osname = 'aix';
 	    ($version, $cpu) = split(" ", ReadCommand("uname -vm"));
@@ -3628,7 +3631,6 @@ sub initshellmodule {
     my $modname = basename($dir);
     my $session = GetSession();
     my $host = get_host();
-    my %vars = 
     my %vars = (LoadVars("$dir/site.ini"), GetHostVars($modname));
 
     my $script = <<EOF;
@@ -3677,7 +3679,7 @@ push(@EXPORT, '&markchange');
 
 sub gettemp {
     my ($optref, @args) = get_options(\%parse_opt, @_);
-    return TempName(@args[0], %{$optref});
+    return TempName($args[0], %{$optref});
 }
 push(@EXPORT, '&gettemp');
 string_op('gettemp');
@@ -4065,7 +4067,7 @@ sub call {
     my $function = shift;
     Cf::PreSpawn();
     system($self->{script}, $function, @_) == 0
-	    or die ($self->{name}).":$function failed\n";
+	    or die(($self->{name}) . ":$function failed\n");
 }
 
 }

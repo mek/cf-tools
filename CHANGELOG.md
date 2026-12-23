@@ -27,8 +27,38 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - `README.md` rewritten with purpose, prerequisites, quick start, tree
   layout, and docs index.
 
+### Fixed
+
+- **Silent backup failure** (`cf/bin/cf`): `File::Copy::copy` failure in
+  `Backup()` was silently ignored (string in void context). Now dies with
+  an error message.
+- **Silent file copy failure in `GeturlFile`** (`cf/bin/cf`): Same pattern.
+  Copy failures now die instead of returning false success.
+- **Regex false range in `Encode()`** (`cf/bin/cf`): `[^\w-\/\.]` had an
+  invalid `\w-` range. Fixed to `[^\w\/.-]`.
+- **Stale closure data in `MakeTOC`** (`cf/bin/cf`): Named sub `TocEntry`
+  referenced outer lexicals, causing "will not stay shared" warnings and
+  stale data on repeated calls. Converted to anonymous coderef.
+- **`uname -i` dependency** (`cf/bin/cf`): Removed from modern util-linux.
+  `getos()` now uses `$cpu` from `uname -m` for the platform string.
+- **Command injection surface in `yumpkg`** (`cf/lib/cf/yumpkg/configure.pl`):
+  `run("yum clean all")` passed a single string to `exec`, invoking the
+  shell. Changed to `run("yum", "clean", "all")` (list form).
+- **No TLS certificate verification** (`cf/bin/cf`): `GeturlLwp` now sets
+  `ssl_opts` with `verify_hostname` and `SSL_verify_mode`.
+- **`initshellmodule` duplicate variable declaration** (`cf/bin/cf`):
+  Removed stray incomplete `my %vars =` line.
+- **Precedence issue with `die`** (`cf/bin/cf`): Fixed parenthesization in
+  `Cf::ScriptModule::call` error message.
+- **Duplicate `%tieinfo` declaration** (`cf/bin/cf`): Removed dead first
+  declaration.
+- **Style fixes** (`cf/bin/cf`): `@_[0]` → `$_[0]`, `@args[0]` → `$args[0]`.
+- **Dead cygwin code in tests** (`cf/bin/test-cf`): Removed.
+
 ### Added
 
+- 14 regression tests in `cf/bin/test-cf` covering the bug fixes above.
+  Test count increased from 116 to 130.
 - `AGENTS.md` — rules for AI agents working in this repository
 - `ARCHITECTURE.md` — package structure, module contract, state layout
 - `TESTING.md` — test documentation
