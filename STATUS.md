@@ -332,3 +332,17 @@ The `--` separator prevents `get_options` from parsing `-pkg` as an option.
 |---|---|
 | Tests | 158 ok, 0 failures (6 new) |
 | Functional | Both modules load, `remove` sub defined after load |
+
+---
+
+## Roadmap Update (2025-12-23)
+
+Updated `ROADMAP.md` with:
+- Completed items list (all work since bootstrap)
+- Prioritized Action Items section (Q3-Q6, M1-M5, C1-C4)
+- Updated Stream 3 status (module work partially complete)
+- Added design decisions D6 (PERHOST path) and D7 (package:configure
+  double-install) to Open Decisions
+
+Remaining quick wins: Q3-Q6. Remaining module fixes: M1-M5.
+Engine-level issues E1-E2 and design decisions D1-D7 await principal input.

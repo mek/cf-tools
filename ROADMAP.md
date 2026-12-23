@@ -10,6 +10,42 @@ and are explicitly marked.
 - [x] Remove Windows administration support (POSIX only)
 - [x] Extract config format spec to `docs/config-format.md`
 - [x] Governance documentation skeleton
+- [x] Fix 12 bugs from code investigation (silent failures, regex, closures,
+  uname -i, command injection, TLS verification, etc.)
+- [x] Port `yumpkg` from old-style `configure.pl` to new-style `cf.pl`
+- [x] Add `brew` module for macOS Homebrew package management
+- [x] Add `package` dispatcher route for darwin → brew
+- [x] Fix brew module review issues (lstat cache bypass, cellar retry,
+  dead code removal)
+- [x] Add `remove` operation to `aptpkg` and `yumpkg` (fixes
+  `package:remove` crash)
+
+## Action Items (prioritized)
+
+### Quick wins — small, safe, independent
+
+- [ ] **Q3:** Add explicit Darwin branch to `getos` (`cf/bin/cf`)
+- [ ] **Q4:** Add `.gitignore` for Perl/macOS artifacts
+- [ ] **Q5:** Add forward declarations for `CheckFile`/`Tidy` (eliminates 2 warnings)
+- [ ] **Q6:** Fix `File::chmod::DEBUG/UMASK` "used only once" warnings
+
+### Module fixes — medium effort, need testing
+
+- [ ] **M1:** Remove Windows dead code from `account/cf.pl` (~15 refs to
+  `$is_win`, `Win32::NetAdmin`, cygwin SIDs — all unreachable)
+- [ ] **M2:** Fix `aidemgr` shell background in `yumpkg/cf.pl:130`
+  (`run('-sloppy_daemon', "aidemgr --nocheck reinit &")` uses shell `&`)
+- [ ] **M3:** Add functional tests for module loader (`GetModule`,
+  `LoadPerlMod`, `CallModule`)
+- [ ] **M4:** Add functional tests for `getos` (OS detection, version parsing)
+- [ ] **M5:** Add functional tests for `package` dispatcher
+
+### Code quality — hygiene
+
+- [ ] **C1:** Resolve `copy` redefinition warning (intentional but fragile)
+- [ ] **C2:** Address `get_uname` deprecation (comment says "shift to getos")
+- [ ] **C3:** Add CI (GitHub Actions or similar)
+- [ ] **C4:** Review ~30 `!!!` author comments — many are design questions
 
 ## Stream 1: Explicit system/user scope
 
@@ -35,17 +71,21 @@ and the default `CF_PATH` includes `/var/lib/cf/inputs` unconditionally.
 
 ## Stream 3: Module work
 
-**Proposal:** Modernize the module system after scope and escalation land.
+**Status: partially complete.** Yumpkg ported to new-style, `remove` added
+to aptpkg/yumpkg, module loader code path verified. Remaining:
 
-- Port `yumpkg/configure.pl` from old-style to new-style (`cf.pl`)
-- Fix the `PERHOST` path discrepancy (`LoadHostVars` reads
-  `PERHOST/<host>.ini`, generated `init.sh` expects `PERHOST/<host>/host.ini`)
-- Fix `run("yum clean all")` in `yumpkg/configure.pl:280` (single string
-  passed to `exec`, cannot work)
-- Fix old-style module variable interpolation (no quote escaping in
-  `sprintf('my $%s = \'%s\';')`)
-- Add module loader tests (currently zero coverage)
-- `getos` shells out to `uname -i`, removed from modern util-linux
+- [x] Port `yumpkg/configure.pl` from old-style to new-style (`cf.pl`)
+- [x] Fix `run("yum clean all")` single-string exec (commit `3e430b1`)
+- [x] Fix old-style module variable interpolation (eliminated by porting
+  to `$this_vars` hashref access)
+- [x] `getos` shells out to `uname -i` (fixed in commit `3e430b1`)
+- [x] Add `remove` operation to `aptpkg` and `yumpkg` (commit `1dbf34f`)
+- [ ] Fix the `PERHOST` path discrepancy (`LoadHostVars` reads
+  `PERHOST/<host>.ini`, generated `init.sh` expects
+  `PERHOST/<host>/host.ini`) — **design decision D1 below**
+- [ ] Add module loader tests (see M3 above)
+- [ ] Remove Windows dead code from `account/cf.pl` (see M1 above)
+- [ ] Fix `aidemgr` shell background in `yumpkg` (see M2 above)
 
 ## Stream 4: Build engine replacement
 
@@ -130,6 +170,20 @@ These are **not** resolved. Do not implement them without explicit sign-off.
 5. **BSD targets** — Are BSD systems in scope alongside Linux and macOS?
    Tradeoff: including BSD widens the test matrix; excluding it simplifies
    the support surface.
+
+6. **PERHOST path layout** — `LoadHostVars` reads `PERHOST/<host>.ini`
+   (`cf/bin/cf:703`) while generated `init.sh` expects
+   `PERHOST/<host>/host.ini` (`cf/bin/cf:3477`). These are different
+   layouts. Which is canonical? Tradeoff: changing `LoadHostVars` affects
+   all existing config trees; changing `init.sh` affects script-style
+   modules.
+
+7. **`package:configure` double-install** — `package/cf.pl` calls
+   `$svc_realpkg->configure()` (which installs the real module's
+   `$required`) AND separately calls `$svc_realpkg->remove()`/
+   `$svc_realpkg->install()` with `package`'s own `$required`. These are
+   different config sections (`[package]` vs `[brew]`/`[aptpkg]`/`[yumpkg]`).
+   Is this intended, or should `package:configure` only delegate?
 
 ## Provisional assumptions
 
