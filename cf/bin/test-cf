@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 152;
+use Test::More tests => 158;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -843,6 +843,30 @@ SKIP: {
         my $result = eval { $mod->call("is_installed", "nonexistent-pkg-xyz") };
         ok(!$@, "brew: is_installed() call succeeds (no brew → false)") or diag("call error: $@");
         ok(!$result, "brew: is_installed() returns false for nonexistent package");
+    }
+}
+
+# --- Q1/Q2: add remove operation to aptpkg and yumpkg ---
+{
+    my $libdir = dirname($0) . "/../lib/cf";
+
+    my $apt_source = Cf::RawReadFile("$libdir/aptpkg/cf.pl");
+    like($apt_source, qr/sub remove\b/, "aptpkg: defines remove operation");
+
+    my $yum_source = Cf::RawReadFile("$libdir/yumpkg/cf.pl");
+    like($yum_source, qr/sub remove\b/, "yumpkg: defines remove operation");
+
+    # Functional: load modules and verify remove is callable
+    my $apt_mod = eval { Cf::GetModule("aptpkg") };
+    ok(!$@, "aptpkg: module loads without error") or diag("load error: $@");
+    if ($apt_mod) {
+        ok(defined &{"Cf::Module::aptpkg::remove"}, "aptpkg: remove sub is defined after load");
+    }
+
+    my $yum_mod = eval { Cf::GetModule("yumpkg") };
+    ok(!$@, "yumpkg: module loads without error") or diag("load error: $@");
+    if ($yum_mod) {
+        ok(defined &{"Cf::Module::yumpkg::remove"}, "yumpkg: remove sub is defined after load");
     }
 }
 

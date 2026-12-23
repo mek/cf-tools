@@ -67,6 +67,13 @@ sub install {
 
 }
 
+sub remove {
+    my ($o, @packages) = get_options({}, @_);
+    my @to_remove = map { "-$_" } grep { is_installed($_) } @packages;
+    return unless scalar(@to_remove);
+    install('--', @to_remove);
+}
+
 sub configure {
     my ($o) = get_options({}, @_);
     if ($reltag ne "__UNMANAGED") {

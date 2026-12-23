@@ -287,3 +287,48 @@ Requires principal approval since it changes engine behavior.
 |---|---|
 | Tests | 152 ok, 0 failures (8 new: 4 code inspection + 1 load + 2 functional + 1 plan adjustment) |
 | Functional | Module loads, `is_installed()` returns false on Linux (no brew) |
+
+---
+
+## Q1/Q2: Add `remove` to aptpkg and yumpkg (2025-12-23)
+
+### Problem
+
+`package/cf.pl` calls `$svc_realpkg->remove(@packages)` but neither `aptpkg`
+nor `yumpkg` defined a `remove` operation. This caused a crash on:
+- `cf package:remove <pkg>` — direct call to nonexistent sub
+- `cf package:configure` with `-pkg` in required list — calls `remove(@unwanted)`
+
+### Fix
+
+Added `remove` to both modules. Both filter to only installed packages,
+then delegate to the existing install-with-`-`-prefix logic:
+
+**aptpkg/cf.pl:**
+```perl
+sub remove {
+    my ($o, @packages) = get_options({}, @_);
+    my @to_remove = map { "-$_" } grep { is_installed($_) } @packages;
+    return unless scalar(@to_remove);
+    install('--', @to_remove);
+}
+```
+
+**yumpkg/cf.pl:**
+```perl
+sub remove {
+    my ($o, @packages) = get_options({}, @_);
+    my @to_remove = map { "-$_" } grep { is_installed($_) } @packages;
+    return unless scalar(@to_remove);
+    RealInstall('--', @to_remove);
+}
+```
+
+The `--` separator prevents `get_options` from parsing `-pkg` as an option.
+
+### Validation
+
+| Check | Result |
+|---|---|
+| Tests | 158 ok, 0 failures (6 new) |
+| Functional | Both modules load, `remove` sub defined after load |

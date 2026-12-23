@@ -139,6 +139,13 @@ sub install {
     RealInstall(@_);
 }
 
+sub remove {
+    my ($o, @packages) = get_options({}, @_);
+    my @to_remove = map { "-$_" } grep { is_installed($_) } @packages;
+    return unless scalar(@to_remove);
+    RealInstall('--', @to_remove);
+}
+
 sub configure {
     $svc_account->require();
     my ($o) = get_options({}, @_);
