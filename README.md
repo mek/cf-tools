@@ -57,10 +57,11 @@ cf/
     COPYING         GPLv2 text (historical, see LICENSE)
   lib/cf/
     account/        User and group management module
-    aptpkg/         apt/dpkg package module
-    package/        Package dispatcher (yumpkg or aptpkg)
+    aptpkg/         apt/dpkg package module (Debian/Ubuntu)
+    brew/           Homebrew package module (macOS)
+    package/        Package dispatcher (yumpkg, aptpkg, or brew)
     sysvinit/       SysV init service control + init-template
-    yumpkg/         yum package module (old-style configure.pl)
+    yumpkg/         yum package module (RHEL/CentOS/Fedora)
 docs/
     config-format.md    Configuration file formats
     writing-modules.md  Module authoring guide (skeleton)

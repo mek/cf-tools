@@ -68,9 +68,14 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 
 ### Added
 
+- **`brew` module** (`cf/lib/cf/brew/cf.pl`) — Homebrew package management
+  for macOS. Operations: `install` (with `-` prefix for removal), `remove`,
+  `is_installed` (boolean), `configure`. Uses `brew install`/`uninstall`/
+  `list` with Cellar mtime cache invalidation.
+- **`package` dispatcher updated** — now routes `darwin` to the `brew`
+  module, in addition to `rhel`→`yumpkg` and `debian`→`aptpkg`.
 - 14 regression tests in `cf/bin/test-cf` covering the bug fixes above.
-  Test count increased from 116 to 130.
-- 6 module port tests in `cf/bin/test-cf` (tests 131-136). Total: 136.
+- 6 module port tests + 8 brew module tests. Total: 144 tests.
 - `AGENTS.md` — rules for AI agents working in this repository
 - `ARCHITECTURE.md` — package structure, module contract, state layout
 - `TESTING.md` — test documentation

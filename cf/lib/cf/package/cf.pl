@@ -11,6 +11,8 @@ if ($osname eq "rhel") {
     $svc_realpkg = get_module("yumpkg");
 } elsif ($osname eq "debian") {
     $svc_realpkg = get_module("aptpkg");
+} elsif ($osname eq "darwin") {
+    $svc_realpkg = get_module("brew");
 } else {
     die "no package system for $osname";
 }

@@ -199,3 +199,47 @@ mechanism in `cf/bin/cf` is retained for backward compatibility.
 - Deleted: `cf/lib/cf/yumpkg/configure.pl`
 - Created: `cf/lib/cf/yumpkg/cf.pl`
 - Modified: `cf/bin/test-cf` (6 new tests, plan 130→136)
+
+---
+
+## Brew Module Unit (2025-12-23)
+
+### Change
+
+Added `brew` module for macOS Homebrew package management and updated
+`package` dispatcher to route macOS (darwin) to it.
+
+### Files changed
+
+- Created: `cf/lib/cf/brew/cf.pl` — new-style Homebrew module
+- Modified: `cf/lib/cf/package/cf.pl` — added darwin→brew dispatch
+- Modified: `cf/bin/test-cf` (8 new tests, plan 136→144)
+
+### Brew module operations
+
+| Operation | Description |
+|---|---|
+| `install` | Install formulae. `-pkg` prefix removes if installed. |
+| `remove` | Explicit removal of installed formulae. |
+| `is_installed` | Boolean: checks via `brew list` with Cellar mtime cache. |
+| `configure` | Installs packages from `$this_vars->{required}` (colon-separated). |
+
+### Design notes
+
+- Cache invalidation uses Homebrew Cellar directory mtime (found via
+  `brew --cellar`), since Homebrew has no single status file like dpkg/rpm.
+- `remove` is defined explicitly (unlike aptpkg/yumpkg which handle removal
+  via `install` with `-` prefix) because `package/cf.pl` calls
+  `$svc_realpkg->remove()` directly.
+- Casks (GUI applications) not yet supported — formulae only. Can be added
+  later via `@` prefix or `--cask` option.
+- Graceful degradation: if `brew` is not in PATH, `is_installed` returns
+  false and `install`/`remove` will fail at the `run()` call.
+
+### Validation
+
+| Check | Result |
+|---|---|
+| Tests | 144 ok, 0 failures (8 new brew tests) |
+| `perl -wc` warnings | 6 (unchanged) |
+| Module count | 6 (account, aptpkg, brew, package, sysvinit, yumpkg) |

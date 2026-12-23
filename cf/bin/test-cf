@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 136;
+use Test::More tests => 144;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -798,6 +798,24 @@ SKIP: {
     my $cf_source = Cf::RawReadFile(dirname($0) . "/cf");
     like($cf_source, qr/configure\.pl/, "engine: old-style configure.pl loading code retained");
     like($cf_source, qr/old_style/, "engine: old_style detection retained");
+}
+
+# --- Brew module: macOS Homebrew package management ---
+{
+    my $libdir = dirname($0) . "/../lib/cf";
+
+    ok(-f "$libdir/brew/cf.pl", "brew: cf.pl exists");
+
+    my $brew_source = Cf::RawReadFile("$libdir/brew/cf.pl");
+    like($brew_source, qr/sub install\b/, "brew: defines install operation");
+    like($brew_source, qr/sub remove\b/, "brew: defines remove operation");
+    like($brew_source, qr/sub is_installed\b/, "brew: defines is_installed operation");
+    like($brew_source, qr/boolean_op\('is_installed'\)/, "brew: is_installed registered as boolean_op");
+    like($brew_source, qr/\$this_vars->\{required\}/, "brew: reads required from this_vars");
+
+    my $pkg_source = Cf::RawReadFile("$libdir/package/cf.pl");
+    like($pkg_source, qr/darwin/, "package: dispatches on darwin");
+    like($pkg_source, qr/get_module\("brew"\)/, "package: dispatches to brew module on darwin");
 }
 
 

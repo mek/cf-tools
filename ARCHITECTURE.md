@@ -20,8 +20,19 @@ tidy, etc.) and a module system for higher-level configuration tasks.
 
 ## Module contract
 
-Modules are Perl fragments loaded from `CF_PATH` directories. Three styles,
-checked in order by `GetModule()`:
+Modules are Perl fragments loaded from `CF_PATH` directories. The standard
+module set shipped in `cf/lib/cf/`:
+
+| Module | Purpose | OS |
+|---|---|---|
+| `account` | User and group management | Linux, BSD |
+| `aptpkg` | apt/dpkg package management | Debian/Ubuntu |
+| `brew` | Homebrew package management | macOS |
+| `package` | Dispatches to yumpkg/aptpkg/brew by OS | All |
+| `sysvinit` | SysV init service control | Linux, BSD |
+| `yumpkg` | yum package management | RHEL/CentOS/Fedora |
+
+Three loading styles, checked in order by `GetModule()`:
 
 1. **`cf.pl`** (new style) — Loaded by `LoadPerlMod()`. Receives `$this_vars`
    (hashref of config variables), `$this_dir` (module directory), `$this_svc`

@@ -67,9 +67,18 @@ describe the model that the scope change will alter. This should come
 
 ## Stream 6: macOS as first-class target
 
-**Proposal:** macOS is currently the `else` branch of `getos` and nothing
-more. If single-user configuration on macOS is a primary use case, `getos`
-needs to recognize Darwin explicitly.
+**Status: partially complete.** The `brew` module and `package` dispatch for
+darwin are done. Remaining:
+
+**Proposal:** `getos` still treats macOS as the `else` branch. If single-user
+configuration on macOS is a primary use case, `getos` needs to recognize
+Darwin explicitly (currently `$osname = $class` = "darwin" works but version
+and CPU detection use generic `uname -rm`).
+
+Additional macOS module ideas:
+- `launchd` module (macOS equivalent of sysvinit)
+- Homebrew cask support in brew module (GUI applications)
+- macOS defaults/preferences management module
 
 ## Open decisions (require principal)
 
