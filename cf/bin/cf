@@ -111,6 +111,12 @@ BEGIN {
 }
 
 #-----
+# Forward declarations (so prototypes are known before first call)
+
+sub CheckFile($%);
+sub Tidy ($%);
+
+#-----
 # Globals
 
 # Is this the root user (or equivalent).
@@ -2061,7 +2067,9 @@ sub CheckFile($%) {
 	    require File::chmod;
 
 	    # If DEBUG is on then includes bogus permission validation - so
-	    # disable (on by default)
+	    # disable (on by default).  These are File::chmod package globals
+	    # intentionally set once — suppress "used only once" warnings.
+	    no warnings 'once';
 	    $File::chmod::DEBUG = 0;
 	    $File::chmod::UMASK = 0;
 
@@ -3412,6 +3420,14 @@ sub getos {
 	} elsif ( $class eq 'aix' ) {
 	    $osname = 'aix';
 	    ($version, $cpu) = split(" ", ReadCommand("uname -vm"));
+	} elsif ( $class eq 'darwin' ) {
+	    $osname = 'darwin';
+	    # macOS version from sw_vers (e.g. "14.1.2")
+	    $version = ReadCommand("sw_vers -productVersion");
+	    chomp($version);
+	    ($cpu) = split(" ", ReadCommand("uname -m"));
+	    my ($majorversion) = split(/\./, $version);
+	    $platform = "$osname-$majorversion-$cpu";
 	} else {
 	    $osname = $class;
 	    ($version, $cpu) = split(" ", ReadCommand("uname -rm"));

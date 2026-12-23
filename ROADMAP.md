@@ -22,15 +22,18 @@ and are explicitly marked.
 - [x] Fix `cf/bin/rel` security and reliability issues (command injection,
   stdout contamination, non-atomic symlink, quoting, argument validation)
   — added `test-rel` with 30 functional tests
+- [x] Quick wins Q3-Q6: Darwin branch in `getos`, `.gitignore`, forward
+  declarations for `CheckFile`/`Tidy`, `File::chmod` warning suppression.
+  Warning count: 6 → 1.
 
 ## Action Items (prioritized)
 
 ### Quick wins — small, safe, independent
 
-- [ ] **Q3:** Add explicit Darwin branch to `getos` (`cf/bin/cf`)
-- [ ] **Q4:** Add `.gitignore` for Perl/macOS artifacts
-- [ ] **Q5:** Add forward declarations for `CheckFile`/`Tidy` (eliminates 2 warnings)
-- [ ] **Q6:** Fix `File::chmod::DEBUG/UMASK` "used only once" warnings
+- [x] **Q3:** Add explicit Darwin branch to `getos` (`cf/bin/cf`)
+- [x] **Q4:** Add `.gitignore` for Perl/macOS artifacts
+- [x] **Q5:** Add forward declarations for `CheckFile`/`Tidy` (eliminates 2 warnings)
+- [x] **Q6:** Fix `File::chmod::DEBUG/UMASK` "used only once" warnings
 
 ### Module fixes — medium effort, need testing
 

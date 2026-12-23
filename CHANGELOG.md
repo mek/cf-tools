@@ -68,6 +68,18 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 
 ### Fixed
 
+- **Quick wins Q3-Q6** (`cf/bin/cf`, `.gitignore`):
+  - **Q3:** Added explicit Darwin branch to `getos()` — uses
+    `sw_vers -productVersion` for macOS version and `uname -m` for CPU,
+    instead of falling through to the generic `else` branch.
+  - **Q4:** Added `.gitignore` for macOS (`.DS_Store`), editor backups,
+    Perl artifacts, and CF runtime files.
+  - **Q5:** Added forward declarations for `CheckFile($%)` and `Tidy($%)`
+    — eliminates 2 "called too early to check prototype" warnings.
+  - **Q6:** Added `no warnings 'once'` around `File::chmod::DEBUG/UMASK`
+    assignments — eliminates 2 "used only once" warnings.
+  - Warning count reduced from 6 to 1 (only intentional `copy`
+    redefinition remains).
 - **`cf/bin/rel` security and reliability fixes** — `rel` is production
   tooling used for playbook releases. Fixed 9 issues found during review:
   - **Command injection** (critical): `Op_$cmd` dispatched unsanitized
@@ -115,6 +127,7 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - **`cf/bin/test-rel`** — 30 functional tests for the `rel` release tool
   covering new/clone/tag/sync/lookup/maintain, injection prevention,
   error handling, paths with spaces, and maintain behavior.
+- 5 quick win verification tests (Q3-Q6). Total: 163 Perl tests + 30 rel tests.
 - `AGENTS.md` — rules for AI agents working in this repository
 - `ARCHITECTURE.md` — package structure, module contract, state layout
 - `TESTING.md` — test documentation

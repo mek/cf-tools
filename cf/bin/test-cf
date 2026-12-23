@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 158;
+use Test::More tests => 163;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -868,6 +868,22 @@ SKIP: {
     if ($yum_mod) {
         ok(defined &{"Cf::Module::yumpkg::remove"}, "yumpkg: remove sub is defined after load");
     }
+}
+
+# --- Q3-Q6: Quick wins ---
+{
+    my $cf_source = Cf::RawReadFile(dirname($0) . "/cf");
+
+    # Q3: Explicit Darwin branch in getos
+    like($cf_source, qr/\$class eq 'darwin'/, "Q3: getos has explicit Darwin branch");
+    like($cf_source, qr/sw_vers -productVersion/, "Q3: Darwin uses sw_vers for version");
+
+    # Q5: Forward declarations for CheckFile/Tidy
+    like($cf_source, qr/sub CheckFile\(\$%\);/, "Q5: CheckFile forward declaration present");
+    like($cf_source, qr/sub Tidy \(\$%\);/, "Q5: Tidy forward declaration present");
+
+    # Q6: File::chmod warnings suppressed
+    like($cf_source, qr/no warnings 'once'/, "Q6: 'no warnings once' for File::chmod globals");
 }
 
 

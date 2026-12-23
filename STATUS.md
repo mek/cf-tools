@@ -379,3 +379,24 @@ Created `cf/bin/test-rel` with 30 functional tests.
 | `perl -I. test-cf` | 158 passed, 0 failed (unchanged) |
 | Injection test | `rel 'new;id'` rejected |
 | Spaced paths | `RELDIR="/tmp/my releases"` works |
+
+---
+
+## Quick Wins Q3-Q6 (2025-12-23)
+
+### Changes
+
+| Item | Change | File |
+|---|---|---|
+| Q3 | Explicit Darwin branch in `getos()` using `sw_vers` | `cf/bin/cf` |
+| Q4 | `.gitignore` for macOS/Perl/editor artifacts | `.gitignore` (new) |
+| Q5 | Forward declarations `sub CheckFile($%);` `sub Tidy($%);` | `cf/bin/cf` |
+| Q6 | `no warnings 'once'` around File::chmod globals | `cf/bin/cf` |
+
+### Validation
+
+| Check | Before | After |
+|---|---|---|
+| `perl -wc cf/bin/cf \| wc -l` | 6 | **1** (only intentional `copy` redefinition) |
+| Perl tests | 158 | **163** (5 new) |
+| Rel tests | 30 | 30 (unchanged) |

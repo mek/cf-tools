@@ -1,0 +1,29 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Vim/Ems swap and backup files
+*.swp
+*.swo
+*~
+
+# Editor backups
+*.bak
+*.backup
+*.orig
+
+# Perl
+*.pyc
+__pycache__/
+*.pyo
+
+# CF runtime artifacts (when running from repo tree)
+/cf/bin/cf.backup
+/cf/var/
+*.cfnew
+.cftoc
+
+# Test artifacts
+/tmp/

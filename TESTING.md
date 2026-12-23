@@ -17,7 +17,7 @@ cd cf/bin && prove -I. test-cf
 
 ## What test-cf covers
 
-`test-cf` runs 158 assertions (Test::More) covering core file operations:
+`test-cf` runs 163 assertions (Test::More) covering core file operations:
 
 - Session management (`GetSession`, old session cleanup)
 - Flag management (`SetFlags`, `CF_FLAGS` environment export)
@@ -79,7 +79,7 @@ If `File::Temp` is unavailable, the test script fails at compile time.
 ## Current baseline (2025-12-23, Perl 5.42.3)
 
 ```
-158 tests, 158 ok, 0 failures
+163 tests, 163 ok, 0 failures
 15 skips: 3 "not root", 5 "no File::chmod", 7 "no String::CRC::Cksum"
 ```
 
@@ -93,6 +93,8 @@ Tests 145-152: brew module review fixes (lstat cache bypass, cellar retry,
 dead code removal, functional module load and is_installed).
 Tests 153-158: aptpkg/yumpkg remove operation (code inspection + functional
 module load + sub definition verification).
+Tests 159-163: quick wins Q3-Q6 (Darwin branch, forward declarations,
+File::chmod warning suppression).
 
 ## Testing rel (cf/bin/test-rel)
 
