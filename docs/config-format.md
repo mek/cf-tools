@@ -161,21 +161,35 @@ scripts by replacing these placeholders:
 | `$(restart_delay)` | Delay between stop and start on restart |
 | `$(envs)` | Environment variable exports (multi-line) |
 
-## Module variable interpolation (old-style modules)
+## Module variable access
 
-Old-style modules (`configure.pl`) receive config values interpolated directly
-into Perl source code by `LoadPerlMod()`:
+### New-style modules (`cf.pl`) — preferred
+
+New-style modules receive config values via the `$this_vars` hashref:
+
+```perl
+my $required = $this_vars->{required} // "";
+my $reltag = $this_vars->{reltag} // "__UNMANAGED";
+```
+
+Module references are obtained via `get_module()`:
+
+```perl
+my $svc_account = get_module($this_vars->{svc_account} // "account");
+```
+
+### Old-style modules (`configure.pl`) — deprecated
+
+Old-style modules received config values interpolated directly into Perl
+source code by `LoadPerlMod()`:
 
 ```perl
 $global_defs .= sprintf('my $%s = \'%s\';', $key, $vars{$key});
 ```
 
-This means values containing single quotes will break the generated code.
-There is no quote escaping. New-style modules (`cf.pl`) receive a `%vars` hash
-via `$this_vars` instead, which does not have this problem.
+This meant values containing single quotes would break the generated code.
+There was no quote escaping. Variables named `svc_*` were treated as module
+references and interpolated as `Cf::GetModule()` calls.
 
-Variables named `svc_*` are treated as module references and interpolated as:
-
-```perl
-$global_defs .= sprintf('my $%s = Cf::GetModule(\'%s\');', $key, $vars{$key});
-```
+The loading mechanism is retained for backward compatibility, but no modules
+in this repository use this style. Do not write new modules in old style.

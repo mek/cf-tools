@@ -10,9 +10,11 @@ from a working example.
 
 `cf` supports three module styles, checked in this order by `GetModule()`:
 
-1. **`cf.pl`** (new style, preferred) — Perl fragment receiving `$this_vars`
-2. **`configure.pl`** (old style, legacy) — Perl fragment with variables
-   interpolated into source
+1. **`cf.pl`** (new style, preferred) — Perl fragment receiving `$this_vars`.
+   All modules in this repository use this style.
+2. **`configure.pl`** (old style, deprecated) — Perl fragment with variables
+   interpolated into source. The loading mechanism is retained for backward
+   compatibility but no modules use it. Do not write new modules in this style.
 3. **`configure`** (script style) — External executable invoked per method
 
 ## New-style modules (`cf.pl`)
@@ -75,13 +77,30 @@ boolean flags, `NO_` prefix, `_IS` suffix).
 TODO: Document when `configure` is called, how `require()` works, the
 `configured/` session flags, and the locking behavior (`lockop`).
 
-## Old-style modules (`configure.pl`)
+## Old-style modules (`configure.pl`) — DEPRECATED
 
-### TODO: Variable interpolation
+**Do not write new modules in this style.** The loading mechanism is retained
+for backward compatibility with external modules, but all modules in this
+repository have been ported to `cf.pl`.
 
-TODO: Document how `LoadPerlMod` interpolates config variables as
-`my $key = 'value';` before the module source, the `svc_*` prefix for module
-references, and the quote-escaping defect.
+### Variable interpolation (historical reference)
+
+Old-style modules had config variables interpolated directly into the source
+by `LoadPerlMod()`:
+
+```perl
+$global_defs .= sprintf('my $%s = \'%s\';', $key, $vars{$key});
+```
+
+This had a quote-escaping defect: values containing single quotes would
+break the generated code. The `svc_*` prefix was used for module references:
+
+```perl
+$global_defs .= sprintf('my $%s = Cf::GetModule(\'%s\');', $key, $vars{$key});
+```
+
+New-style modules use `$this_vars->{key}` for config values and
+`get_module("name")` for module references, avoiding both issues.
 
 ## Script-style modules (`configure`)
 

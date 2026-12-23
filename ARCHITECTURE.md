@@ -28,10 +28,12 @@ checked in order by `GetModule()`:
    (module wrapper object). Functions defined in the fragment become module
    methods. Registered via `boolean_op()` / `string_op()` / `null_op()`.
 
-2. **`configure.pl`** (old style) — Same loading mechanism, but config
+2. **`configure.pl`** (old style, deprecated) — Same loading mechanism, but config
    variables are interpolated directly into the source as `my $key = 'value';`
    statements before `eval`. No quote escaping — values with single quotes
-   break. Only `yumpkg/configure.pl` remains in this style.
+   break. The loading code is retained for backward compatibility, but no
+   modules in this repository use this style. All modules have been ported
+   to `cf.pl`.
 
 3. **`configure`** (script style) — An executable script. Invoked as
    `script method args...` via `system()` for each method call.

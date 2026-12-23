@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 130;
+use Test::More tests => 136;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -776,6 +776,28 @@ SKIP: {
 {
     my $result = eval { geturl("file:///nonexistent/source", "$tmpdir/dest") };
     ok($@, "geturl(): file copy failure throws error (silent failure fix)");
+}
+
+# --- Module port: yumpkg configure.pl -> cf.pl ---
+
+# All modules now use new-style cf.pl. Old-style configure.pl loading
+# mechanism remains in cf/bin/cf for backward compatibility.
+{
+    my $libdir = dirname($0) . "/../lib/cf";
+
+    ok(-f "$libdir/yumpkg/cf.pl", "yumpkg: cf.pl exists (new style)");
+    ok(!-f "$libdir/yumpkg/configure.pl", "yumpkg: configure.pl removed (old style)");
+
+    my @old_style = glob("$libdir/*/configure.pl");
+    is(scalar(@old_style), 0, "modules: no configure.pl files remain");
+
+    my @new_style = glob("$libdir/*/cf.pl");
+    ok(scalar(@new_style) >= 5, "modules: all use cf.pl (found " . scalar(@new_style) . ")");
+
+    # Verify old-style loading code path still exists in cf/bin/cf
+    my $cf_source = Cf::RawReadFile(dirname($0) . "/cf");
+    like($cf_source, qr/configure\.pl/, "engine: old-style configure.pl loading code retained");
+    like($cf_source, qr/old_style/, "engine: old_style detection retained");
 }
 
 

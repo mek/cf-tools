@@ -55,10 +55,22 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - **Style fixes** (`cf/bin/cf`): `@_[0]` → `$_[0]`, `@args[0]` → `$args[0]`.
 - **Dead cygwin code in tests** (`cf/bin/test-cf`): Removed.
 
+### Changed
+
+- **`yumpkg` module ported from old-style to new-style** —
+  `cf/lib/cf/yumpkg/configure.pl` replaced with `cf/lib/cf/yumpkg/cf.pl`.
+  All modules now use the new-style `cf.pl` contract (`$this_vars` hashref).
+  The old-style `configure.pl` loading mechanism in `cf/bin/cf` is retained
+  for backward compatibility. Config variable access changed from
+  interpolated lexicals (`$required`, `$reltag`, `$environ`, `$svc_account`)
+  to `$this_vars->{...}` lookups with defaults. Module references changed
+  from `svc_*` interpolation to `get_module()` calls.
+
 ### Added
 
 - 14 regression tests in `cf/bin/test-cf` covering the bug fixes above.
   Test count increased from 116 to 130.
+- 6 module port tests in `cf/bin/test-cf` (tests 131-136). Total: 136.
 - `AGENTS.md` — rules for AI agents working in this repository
 - `ARCHITECTURE.md` — package structure, module contract, state layout
 - `TESTING.md` — test documentation

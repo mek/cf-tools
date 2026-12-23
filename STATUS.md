@@ -163,3 +163,39 @@ sets. No real bug warnings remain.
   uses shell `&` for backgrounding. Fixing requires fork/exec restructuring.
 - **`account/cf.pl` Windows dead code**: Extensive Win32/cygwin code is now
   unreachable. Cleanup is module work stream.
+
+---
+
+## Module Port Unit (2025-12-23)
+
+### Change
+
+Ported `yumpkg` from old-style (`configure.pl`) to new-style (`cf.pl`).
+All 5 modules now use the new-style contract. The old-style loading
+mechanism in `cf/bin/cf` is retained for backward compatibility.
+
+### Variable mapping (old → new)
+
+| Old-style | New-style |
+|---|---|
+| `$name` (interpolated) | `$this_vars->{name} // "yumpkg"` |
+| `$required` (interpolated) | `$this_vars->{required} // ""` |
+| `$reltag` (interpolated) | `$this_vars->{reltag} // "__UNMANAGED"` |
+| `$environ` (interpolated) | `$this_vars->{environ} // "centos"` |
+| `$svc_account` (svc_* interpolated) | `get_module($this_vars->{svc_account} // "account")` |
+| `$this_dir` | `$this_dir` (unchanged) |
+| `$this_svc` | `$this_svc` (unchanged) |
+
+### Validation
+
+| Check | Result |
+|---|---|
+| `find cf/lib -name configure.pl` | 0 files |
+| `find cf/lib -name cf.pl` | 5 files |
+| Tests | 136 ok, 0 failures (6 new module port tests) |
+
+### Files changed
+
+- Deleted: `cf/lib/cf/yumpkg/configure.pl`
+- Created: `cf/lib/cf/yumpkg/cf.pl`
+- Modified: `cf/bin/test-cf` (6 new tests, plan 130→136)

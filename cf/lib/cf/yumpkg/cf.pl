@@ -1,11 +1,17 @@
-# $Id: yumpkg.py,v 1.12 2008-09-22 12:28:40 cvs Exp $
+# $Id:$
 
 use strict;
 use File::Basename;
 
+my $name = $this_vars->{name} // "yumpkg";
+my $required = $this_vars->{required} // "";
+my $reltag = $this_vars->{reltag} // "__UNMANAGED";
+my $environ = $this_vars->{environ} // "centos";
+my $svc_account = get_module($this_vars->{svc_account} // "account");
+
 my $vardir = "/var/lib/$name";
 my $rpmdir = "/var/lib/rpm";
-my $now = sprintf "%02d:%02d.%02d%02d%02d", 
+my $now = sprintf "%02d:%02d.%02d%02d%02d",
     ((localtime)[2], (localtime)[1], (localtime)[4]+1, (localtime)[3], (localtime)[5]%100);
 
 # Hash key by package name - value is always 1. Has entry for each installed
