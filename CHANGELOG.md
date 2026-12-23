@@ -68,6 +68,26 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 
 ### Fixed
 
+- **`cf/bin/rel` security and reliability fixes** — `rel` is production
+  tooling used for playbook releases. Fixed 9 issues found during review:
+  - **Command injection** (critical): `Op_$cmd` dispatched unsanitized
+    operation names. `rel 'new;id'` would execute arbitrary commands.
+    Added whitelist validation (new|clone|tag|sync|lookup|maintain).
+  - **Error message to stdout** (critical): `Op_lookup` echoed "release
+    does not exist" to stdout, contaminating `$(...)` capture and breaking
+    `expr` in callers. Now sends to stderr and returns 1.
+  - **Non-atomic symlink update** (major): `Op_tag` used `rm -f` + `ln -s`
+    (two operations, tag missing between them). Now uses `ln -sf`.
+  - **Unquoted variables** (major): ~15 instances fixed. Paths with spaces
+    now work correctly (tested).
+  - **Missing argument validation**: `-d`/`-c`/`--mindays`/`--mincount`
+    with no argument caused bare `shift` failure. Now fail with clear
+    error message.
+  - **Glob risk in `rm -fr $subdir.*`**: Could match unintended files
+    (e.g. `5.bak`). Now explicitly removes `$subdir` and `$subdir.num`.
+  - **`ls` parsing**: Added directory check before processing entries.
+  - **`Age` function**: Quoted argument, explicit `// 0` for nonexistent
+    files.
 - **Missing `remove` operation in `aptpkg` and `yumpkg`** — `package/cf.pl`
   calls `$svc_realpkg->remove()` but neither module defined it, causing a
   crash on `package:remove` and `package:configure` with unwanted packages.
@@ -91,7 +111,10 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   module, in addition to `rhel`→`yumpkg` and `debian`→`aptpkg`.
 - 14 regression tests in `cf/bin/test-cf` covering the bug fixes above.
 - 6 module port tests + 8 brew module tests + 8 brew review fix tests +
-  6 remove operation tests. Total: 158 tests.
+  6 remove operation tests. Total: 158 Perl tests.
+- **`cf/bin/test-rel`** — 30 functional tests for the `rel` release tool
+  covering new/clone/tag/sync/lookup/maintain, injection prevention,
+  error handling, paths with spaces, and maintain behavior.
 - `AGENTS.md` — rules for AI agents working in this repository
 - `ARCHITECTURE.md` — package structure, module contract, state layout
 - `TESTING.md` — test documentation

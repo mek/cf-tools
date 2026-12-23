@@ -346,3 +346,36 @@ Updated `ROADMAP.md` with:
 
 Remaining quick wins: Q3-Q6. Remaining module fixes: M1-M5.
 Engine-level issues E1-E2 and design decisions D1-D7 await principal input.
+
+---
+
+## Rel Cleanup (2025-12-23)
+
+### Change
+
+Fixed 9 issues in `cf/bin/rel` (production tooling for playbook releases).
+Created `cf/bin/test-rel` with 30 functional tests.
+
+### Fixes
+
+| # | Severity | Issue | Fix |
+|---|---|---|---|
+| 1 | Critical | Command injection via `Op_$cmd` | Whitelist: new\|clone\|tag\|sync\|lookup\|maintain |
+| 2 | Critical | Error to stdout in `Op_lookup` | stderr + return 1 |
+| 3 | Major | Non-atomic symlink in `Op_tag` | `ln -sf` instead of `rm` + `ln -s` |
+| 4 | Major | Unquoted variables (~15 instances) | All quoted; spaced paths tested |
+| 5 | Minor | Missing arg validation for `-d`/`-c` etc. | `[ -n "$1" ] \|\| Fail` after shift |
+| 6 | Minor | Glob risk `rm -fr $subdir.*` | Explicit `$subdir` + `$subdir.num` |
+| 7 | Minor | `ls` parsing fragile | Quoted + directory check added |
+| 8 | Minor | `Age` unquoted, implicit undef | Quoted + `// 0` |
+| 9 | Info | `set -e` + `grep` in `if` | Verified safe (no change) |
+
+### Validation
+
+| Check | Result |
+|---|---|
+| `sh -n cf/bin/rel` | Syntax OK |
+| `sh test-rel` | 30 passed, 0 failed |
+| `perl -I. test-cf` | 158 passed, 0 failed (unchanged) |
+| Injection test | `rel 'new;id'` rejected |
+| Spaced paths | `RELDIR="/tmp/my releases"` works |

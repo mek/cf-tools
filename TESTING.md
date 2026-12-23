@@ -93,3 +93,17 @@ Tests 145-152: brew module review fixes (lstat cache bypass, cellar retry,
 dead code removal, functional module load and is_installed).
 Tests 153-158: aptpkg/yumpkg remove operation (code inspection + functional
 module load + sub definition verification).
+
+## Testing rel (cf/bin/test-rel)
+
+`rel` is a POSIX sh script for release tree management. Tests are in
+`cf/bin/test-rel` (30 functional tests):
+
+```sh
+cd cf/bin && sh test-rel
+```
+
+Covers: new, clone (hardlink verification), tag, lookup, sync, maintain,
+command injection prevention, error message routing (stderr vs stdout),
+paths with spaces, missing argument handling, and atomic symlink updates.
+Uses a scratch `RELDIR` — never touches real release trees.

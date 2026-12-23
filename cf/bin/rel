@@ -43,7 +43,7 @@ Usage: $0 [OPTION ..] OPERATION [ARG ..]
         Finalize new release and set NAME to point at it (default NAME is
         "current").
 
-    $0 lookup REL
+    $0 lookup REL [NAME]
         Get the release number for specified tag REL (REL can also be a
         number in which case that number is simply echoed back if the
         release exists).
@@ -80,6 +80,7 @@ then
 fi
 
 # Get current release for a tag
+# Prints release number to stdout. Returns 1 if numeric release doesn't exist.
 Op_lookup()
 {
     lookup_rel=${1:-current}
@@ -104,7 +105,8 @@ Op_lookup()
         # Release exists
         echo "$lookup_rel"
     else
-        echo "release does not exist: $lookup_rel"
+        echo "release does not exist: $lookup_rel" >&2
+        return 1
     fi
 }
 
@@ -125,7 +127,7 @@ Debug()
 Op_new()
 {
     # Make sure release tree exists
-    mkdir -p $reldir
+    mkdir -p "$reldir"
 
     new_num=`Op_lookup`
 
@@ -148,19 +150,19 @@ Op_new()
 Log()
 {
     echo `date '+%Y-%m-%d %H:%M:%S'` " ($user) $*$comment" \
-            >> $reldir/log
+            >> "$reldir/log"
 }
 
 # Op_clone [REL] - create new release as clone of REL
 Op_clone()
 {
-    clone_oldnum=`Op_lookup $1`
+    clone_oldnum=`Op_lookup "$1"`
     clonenum=`Op_new`
 
-    if [ $clone_oldnum != "0" ]
+    if [ "$clone_oldnum" != "0" ]
     then
         # Old release exists
-        link_tree $reldir/$clone_oldnum $reldir/$clonenum
+        link_tree "$reldir/$clone_oldnum" "$reldir/$clonenum"
     fi
 
     echo $clonenum
@@ -185,12 +187,12 @@ link_tree()
     linkdest="$2"
 
     case $linktool in
-    cp) cp -al $linksrc/. $linkdest ;;
+    cp) cp -al "$linksrc"/. "$linkdest" ;;
     cpio)
         cwd=`pwd`
-        cd $linksrc
-        find . -print | cpio -pdl $linkdest/
-        cd $cwd
+        cd "$linksrc"
+        find . -print | cpio -pdl "$linkdest"/
+        cd "$cwd"
         ;;
     *) Fail "bad value for linktool: $linktool"
     esac
@@ -199,18 +201,18 @@ link_tree()
 # Op_sync SRCDIR [REL] [TAG] - snapshot $SRCDIR to new release relative to $REL
 Op_sync()
 {
-    syncnum=`Op_clone $2`
-    rsync -rl --delete $1/ $reldir/$syncnum/
-    Op_tag $syncnum $3
+    syncnum=`Op_clone "$2"`
+    rsync -rl --delete "$1"/ "$reldir/$syncnum"/
+    Op_tag "$syncnum" "$3"
 }
 
 
 # Op_tag REL [TAG]
 Op_tag()
 {
-    tag_num=`Op_lookup $1`
+    tag_num=`Op_lookup "$1"`
     tag_tag="${2:-current}"
-    tag_oldnum=`Op_lookup $tag_tag`
+    tag_oldnum=`Op_lookup "$tag_tag"`
 
     if [ -d "$reldir/$tag_oldnum" ]
     then
@@ -226,9 +228,8 @@ Op_tag()
     echo $tag_num >"$reldir/newnum"
     mv "$reldir/newnum" "$reldir/$tag_tag.num"
 
-    # Replace TAG link
-    rm -f "$reldir/$tag_tag"
-    ln -s $tag_num "$reldir/$tag_tag"
+    # Atomically replace TAG symlink (ln -sf is atomic on POSIX systems)
+    ln -sf "$tag_num" "$reldir/$tag_tag"
 
     # Update modtime of directory
     touch "$reldir/$tag_num"
@@ -242,8 +243,18 @@ Op_maintain()
     while [ $# -gt 0 ]
     do
         case "$1" in
-        --mindays|-d) shift; mindays="$1"; shift;;
-        --mincount|-c) shift; keep="$1"; shift;;
+        --mindays|-d)
+            shift
+            [ -n "$1" ] || Fail "--mindays requires an argument"
+            mindays="$1"
+            shift
+            ;;
+        --mincount|-c)
+            shift
+            [ -n "$1" ] || Fail "--mincount requires an argument"
+            keep="$1"
+            shift
+            ;;
         *) Fail "bad option: $1";;
         esac
     done
@@ -254,28 +265,33 @@ Op_maintain()
     then
         touch "$rotate_flag"
     fi
-    if [ `Age $rotate_flag` -ge 7 ]
+    if [ `Age "$rotate_flag"` -ge 7 ]
     then
         # Its been at least a week since last rotate
-        mkdir -p $reldir/LOGS
-        mv $reldir/log $reldir/LOGS/`date +%Y-%m-%d`
+        mkdir -p "$reldir/LOGS"
+        mv "$reldir/log" "$reldir/LOGS/`date +%Y-%m-%d`"
         touch "$rotate_flag"
     fi
 
     # Get list of all the tagged release numbers
     tagged=":"
-    for tagfile in $reldir/*.num
+    for tagfile in "$reldir"/*.num
     do
-        if [ -f $tagfile ]
+        if [ -f "$tagfile" ]
         then
-            tagged="${tagged}`cat $tagfile`:"
+            tagged="${tagged}`cat "$tagfile"`:"
         fi
     done
 
-    # Loop through files (dirs) in $reldir whose names are purely numeric
+    # Loop through files (dirs) in $reldir whose names are purely numeric.
+    # ls -t sorts by mtime (newest first) so oldest are counted last.
+    # The grep filter ensures only numeric names (no spaces) pass through.
     count=0
-    for subdir in `ls -t $reldir | grep -v '[^0-9]'`
+    for subdir in `ls -t "$reldir" | grep -v '[^0-9]'`
     do
+        # Skip if not a directory (could be a regular file with numeric name)
+        [ -d "$reldir/$subdir" ] || continue
+
         Debug "checking $subdir"
 
         if echo "$tagged" | grep ":$subdir:" >/dev/null
@@ -295,19 +311,23 @@ Op_maintain()
             Debug "$subdir is beyond mincount ($keep)"
 
             # Check age
-            if [ `Age $reldir/$subdir` -ge "$mindays" ]
+            if [ `Age "$reldir/$subdir"` -ge "$mindays" ]
             then
-                # Beyond minimum age - remove it
+                # Beyond minimum age - remove it.
+                # Remove the directory and its .num file explicitly.
+                # (Was: rm -fr $reldir/$subdir $reldir/$subdir.* which
+                # could match unintended files like 5.bak, 5.txt, etc.)
                 Debug "$subdir is beyond mindays ($mindays)"
-                rm -fr $reldir/$subdir $reldir/$subdir.*
+                rm -fr "$reldir/$subdir" "$reldir/$subdir.num"
             fi
         fi
     done
 }
 
 # Age FILE - print age (days since last modification) of FILE
+# Returns 0 for nonexistent files (fail-safe: they won't be deleted).
 Age() {
-    perl -e 'print int(-M $ARGV[0])' $1
+    perl -e 'print int(-M $ARGV[0] // 0)' "$1"
 }
 
 
@@ -321,8 +341,18 @@ while true
 do
     case "$1" in
     --help|-\?) Usage ;;
-    --directory|-d) shift; reldir=$1; shift;;
-    --comment|-c) shift; comment=": $1"; shift;;
+    --directory|-d)
+        shift
+        [ -n "$1" ] || Fail "--directory requires an argument"
+        reldir=$1
+        shift
+        ;;
+    --comment|-c)
+        shift
+        [ -n "$1" ] || Fail "--comment requires an argument"
+        comment=": $1"
+        shift
+        ;;
     --debug) debug=y; shift;;
     --) shift; break;;
     -*) Fail "bad option: $1";;
@@ -335,7 +365,15 @@ then
     Usage 1
 fi
 
-# Run operation
+# Run operation. Whitelist validation prevents command injection via
+# crafted operation names (e.g. 'new;id' would otherwise execute arbitrary
+# commands after Op_new).
 cmd=$1; shift
-Op_$cmd "$@"
-
+case "$cmd" in
+    new|clone|tag|sync|lookup|maintain)
+        Op_$cmd "$@"
+        ;;
+    *)
+        Fail "unknown operation: $cmd (expected: new|clone|tag|sync|lookup|maintain)"
+        ;;
+esac

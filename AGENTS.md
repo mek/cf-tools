@@ -28,7 +28,9 @@ Three layers, do not blur them:
    old (`configure.pl`, variables interpolated into source). See
    `docs/writing-modules.md`.
 3. **Tooling** (`cf/bin/rel`, `cf/bin/cf-tune`, `cf/bin/test-cflock`) —
-   developer utilities. Not part of the runtime path.
+   `rel` is production tooling for playbook release management.
+   `cf-tune` and `test-cflock` are developer utilities.
+   None are part of the `cf` runtime path.
 
 ## Build and test commands
 
@@ -45,6 +47,9 @@ cd cf/bin && perl -I. test-cf
 
 # Or with prove
 cd cf/bin && prove -I. test-cf
+
+# Run rel tests (shell script, uses scratch RELDIR)
+cd cf/bin && sh test-rel
 ```
 
 ## Documentation freshness rule

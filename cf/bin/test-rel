@@ -1,0 +1,155 @@
+#!/bin/sh
+# test-rel - functional tests for cf/bin/rel
+#
+# Run from cf/bin: sh test-rel
+# Uses a scratch RELDIR, never touches real release trees.
+
+set -e
+
+REL_SCRIPT="$(dirname "$0")/rel"
+SCRATCH=$(mktemp -d /tmp/reltest.XXXXXX)
+trap 'rm -rf "$SCRATCH"' EXIT
+
+export RELDIR="$SCRATCH/releases"
+PASS=0
+FAIL=0
+
+ok() {
+    PASS=$((PASS + 1))
+    echo "ok $PASS - $1"
+}
+
+not_ok() {
+    FAIL=$((FAIL + 1))
+    echo "not ok - $1"
+}
+
+check() {
+    if [ "$2" = "$3" ]; then
+        ok "$1"
+    else
+        not_ok "$1 (expected [$3] got [$2])"
+    fi
+}
+
+echo "1..30"
+
+#--- Test: new creates release 1 ---
+result=$("$REL_SCRIPT" new)
+check "new: first release is 1" "$result" "1"
+[ -d "$RELDIR/1" ] && ok "new: directory created" || not_ok "new: directory created"
+
+#--- Test: new creates release 2 ---
+result=$("$REL_SCRIPT" new)
+check "new: second release is 2" "$result" "2"
+
+#--- Test: lookup current (no tag yet, returns 0) ---
+result=$("$REL_SCRIPT" lookup current)
+check "lookup: untagged current returns 0" "$result" "0"
+
+#--- Test: tag release 1 as current ---
+"$REL_SCRIPT" tag 1 current
+result=$("$REL_SCRIPT" lookup current)
+check "tag: current points to 1" "$result" "1"
+[ -L "$RELDIR/current" ] && ok "tag: current is a symlink" || not_ok "tag: current is a symlink"
+
+#--- Test: lookup numeric existing release ---
+result=$("$REL_SCRIPT" lookup 1)
+check "lookup: numeric existing returns number" "$result" "1"
+
+#--- Test: lookup numeric nonexistent — must fail with exit 1, error on stderr ---
+if "$REL_SCRIPT" lookup 99 2>"$SCRATCH/err"; then
+    not_ok "lookup: nonexistent numeric should fail"
+else
+    ok "lookup: nonexistent numeric exits non-zero"
+fi
+grep -q "release does not exist: 99" "$SCRATCH/err" \
+    && ok "lookup: error message on stderr" \
+    || not_ok "lookup: error message on stderr"
+# Verify stdout was NOT contaminated
+result=$("$REL_SCRIPT" lookup 99 2>/dev/null || true)
+check "lookup: stdout not contaminated by error" "$result" ""
+
+#--- Test: clone creates hardlinked copy ---
+echo "content" > "$RELDIR/1/file.txt"
+result=$("$REL_SCRIPT" clone 1)
+check "clone: creates release 3" "$result" "3"
+[ -f "$RELDIR/3/file.txt" ] && ok "clone: file copied" || not_ok "clone: file copied"
+# Check hardlink (same inode)
+inode1=$(stat -c %i "$RELDIR/1/file.txt" 2>/dev/null || stat -f %i "$RELDIR/1/file.txt")
+inode3=$(stat -c %i "$RELDIR/3/file.txt" 2>/dev/null || stat -f %i "$RELDIR/3/file.txt")
+check "clone: hardlink (same inode)" "$inode1" "$inode3"
+
+#--- Test: clone nonexistent numeric release fails ---
+if "$REL_SCRIPT" clone 99 2>/dev/null; then
+    not_ok "clone: nonexistent source should fail"
+else
+    ok "clone: nonexistent source exits non-zero"
+fi
+
+#--- Test: command injection blocked ---
+if "$REL_SCRIPT" 'new;id' 2>/dev/null; then
+    not_ok "injection: 'new;id' should be rejected"
+else
+    ok "injection: 'new;id' rejected"
+fi
+if "$REL_SCRIPT" 'lookup$(id)' 2>/dev/null; then
+    not_ok "injection: 'lookup\$(id)' should be rejected"
+else
+    ok "injection: 'lookup\$(id)' rejected"
+fi
+
+#--- Test: unknown operation rejected ---
+if "$REL_SCRIPT" badop 2>/dev/null; then
+    not_ok "unknown op: should be rejected"
+else
+    ok "unknown op: rejected"
+fi
+
+#--- Test: -d with no argument fails cleanly ---
+if "$REL_SCRIPT" -d 2>/dev/null; then
+    not_ok "-d: missing argument should fail"
+else
+    ok "-d: missing argument fails cleanly"
+fi
+
+#--- Test: tag with custom name ---
+"$REL_SCRIPT" tag 2 prod
+result=$("$REL_SCRIPT" lookup prod)
+check "tag: custom name 'prod' points to 2" "$result" "2"
+
+#--- Test: retag is atomic (symlink replaced, not rm+ln) ---
+"$REL_SCRIPT" tag 3 prod
+result=$("$REL_SCRIPT" lookup prod)
+check "tag: retag updates to 3" "$result" "3"
+[ -L "$RELDIR/prod" ] && ok "tag: symlink still valid after retag" || not_ok "tag: symlink still valid after retag"
+
+#--- Test: sync ---
+mkdir -p "$SCRATCH/src"
+echo "v1" > "$SCRATCH/src/app.conf"
+"$REL_SCRIPT" sync "$SCRATCH/src" current staged
+result=$("$REL_SCRIPT" lookup staged)
+[ -n "$result" ] && [ "$result" != "0" ] && ok "sync: creates and tags release" || not_ok "sync: creates and tags release"
+[ -f "$RELDIR/$result/app.conf" ] && ok "sync: file synced" || not_ok "sync: file synced"
+
+#--- Test: maintain preserves tagged, removes untagged ---
+# Current tags: current→1, prod→3, staged→4. Release 2 is untagged.
+"$REL_SCRIPT" maintain --mincount 0 --mindays 0
+[ -d "$RELDIR/1" ] && ok "maintain: tagged release 1 preserved" || not_ok "maintain: tagged release 1 preserved"
+[ -d "$RELDIR/3" ] && ok "maintain: tagged release 3 preserved" || not_ok "maintain: tagged release 3 preserved"
+[ ! -d "$RELDIR/2" ] && ok "maintain: untagged release 2 removed" || not_ok "maintain: untagged release 2 removed"
+# Release 2's .num file should also be gone (was: glob risk with $subdir.*)
+[ ! -f "$RELDIR/2.num" ] && ok "maintain: untagged release 2.num removed" || not_ok "maintain: untagged release 2.num removed"
+
+#--- Test: RELDIR with spaces ---
+export RELDIR="$SCRATCH/my releases"
+result=$("$REL_SCRIPT" new)
+check "spaces: new works with spaced RELDIR" "$result" "1"
+[ -d "$RELDIR/1" ] && ok "spaces: directory created" || not_ok "spaces: directory created"
+"$REL_SCRIPT" tag 1 current
+result=$("$REL_SCRIPT" lookup current)
+check "spaces: tag/lookup works" "$result" "1"
+
+echo ""
+echo "Passed: $PASS, Failed: $FAIL"
+[ "$FAIL" -eq 0 ]

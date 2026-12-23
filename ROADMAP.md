@@ -19,6 +19,9 @@ and are explicitly marked.
   dead code removal)
 - [x] Add `remove` operation to `aptpkg` and `yumpkg` (fixes
   `package:remove` crash)
+- [x] Fix `cf/bin/rel` security and reliability issues (command injection,
+  stdout contamination, non-atomic symlink, quoting, argument validation)
+  — added `test-rel` with 30 functional tests
 
 ## Action Items (prioritized)
 
