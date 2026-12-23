@@ -2,7 +2,92 @@
 
 Last updated: 2025-12-23
 
-## Current objective
+---
+
+## Session Handoff (2025-12-23) — READ THIS FIRST
+
+### Declaration (Intent & Authorization)
+
+**Objective:** Bootstrap cf-tools from a 2005-era Perl config tool into a
+maintained project. Complete two breaking removals, fix bugs, add macOS
+support, clean up production tooling.
+
+**Authorization:** `AUTHORIZED_BY_USER` via BOOTSTRAP.md and subsequent
+direct requests. All commits local to `dev` branch. Nothing pushed.
+
+### Assertive (Verified State)
+
+**12 commits** ahead of `892c65c` (origin/master). All on `dev` branch.
+
+| Metric | Start | Now |
+|---|---|---|
+| Perl tests | 116 | **163** (0 failures) |
+| Rel tests | 0 | **30** (0 failures) |
+| `perl -wc` warnings | 23 | **1** (intentional `copy` redefinition) |
+| Modules | 5 (1 old-style) | **6** (all new-style `cf.pl`) |
+| `cf/bin/cf` lines | 4,576 | **4,302** |
+| `build.py` files | 4 | **0** |
+| Windows code in `cf` | ~290 lines | **0** |
+
+**Validation commands (all pass):**
+```sh
+perl -c cf/bin/cf                    # syntax OK
+perl -wc cf/bin/cf 2>&1              # 1 warning (intentional)
+cd cf/bin && perl -I. test-cf        # 163 ok, 0 failures
+cd cf/bin && sh test-rel             # 30 passed, 0 failed
+```
+
+**Environment:** Perl 5.42.3, Linux (Fedora). macOS/BSD untested.
+
+### Directive (Next Bounded Step)
+
+**Recommended next unit:** M1 — Remove Windows dead code from
+`account/cf.pl` (~15 unreachable references to `$is_win`, `Win32::NetAdmin`,
+cygwin SIDs). Small, safe, well-defined.
+
+**Alternative quick items:** M2 (aidemgr shell fix), M3-M5 (functional
+tests for module loader, getos, package dispatcher).
+
+**Awaiting principal decisions (do NOT implement without sign-off):**
+- E1: `%file_info` cache never cleared (affects aptpkg/yumpkg)
+- E2: `read_command` invokes shell (injection class)
+- D1-D7: PERHOST path, package:configure, $Id$, license, name, BSD, upstream
+
+See `ROADMAP.md` for full details and tradeoffs.
+
+### Expressive (Risks & Drift)
+
+- **`account/cf.pl`** still has Windows dead code — unreachable but
+  confusing for new readers. M1 addresses this.
+- **`aptpkg`/`yumpkg`** cache invalidation is broken due to engine-level
+  `%file_info` cache (E1). Brew works around it with `lstat()`.
+- **`read_command`** uses shell — same injection class as the `run()`
+  issue we fixed. Current callers use fixed strings (E2).
+- **`package:configure`** may double-install (D7) — calls real module's
+  `configure()` AND its own install/remove with different `$required`.
+- **BOOTSTRAP.md** is untracked. It was the session's task instruction.
+  Principal may want to commit it as historical record or delete it.
+- **No CI** — tests must be run manually.
+
+### Commissive (Durable Obligations)
+
+**Completed:** All documentation updated (README, AGENTS, ARCHITECTURE,
+TESTING, ROADMAP, STATUS, CHANGELOG, docs/config-format, docs/writing-modules).
+
+**Outstanding:** None from completed work. Future items are `proposed` in
+ROADMAP.md, not committed obligations.
+
+**Suggested next prompt:**
+"Continue from STATUS.md handoff. Start with M1: remove Windows dead code
+from account/cf.pl. Run tests before and after."
+
+---
+
+## Detailed Session History
+
+(Below: per-unit records with commands, evidence, and decisions.)
+
+### Unit 1: Bootstrap (original objective)
 
 Bootstrap the repository: two bounded removals (cfbuild/build.py subsystem,
 Windows administration support) plus governance documentation skeleton and a
