@@ -243,3 +243,47 @@ Added `brew` module for macOS Homebrew package management and updated
 | Tests | 144 ok, 0 failures (8 new brew tests) |
 | `perl -wc` warnings | 6 (unchanged) |
 | Module count | 6 (account, aptpkg, brew, package, sysvinit, yumpkg) |
+
+---
+
+## Brew Module Review Fixes (2025-12-23)
+
+### Fixes applied to brew/cf.pl
+
+| # | Issue | Fix |
+|---|---|---|
+| 1 | `fileinfo()` cache never invalidated — mtime-based cache invalidation broken | Use `lstat()` directly to bypass engine cache |
+| 2 | `_find_cellar` caches empty result permanently | Only cache non-empty results; re-check if empty |
+| 3 | `undef` mtime for nonexistent Cellar causes warnings | `lstat` returns empty list → default mtime to 0 |
+| 4 | Dead `$name` variable | Removed |
+
+### Engine-level issues flagged for principal (NOT fixed)
+
+**Issue A: `%file_info` cache never cleared** (`cf/bin/cf:1596`)
+`GetFileInfo()` caches `Cf::FileInfo` objects forever. Any code using
+`fileinfo($path)->mtime` for change detection gets stale data after the
+first call. This affects `aptpkg/cf.pl:81` and `yumpkg/cf.pl` (both use
+`fileinfo()->mtime` for cache invalidation). The brew module works around
+this by using `lstat()` directly, but the engine-level bug remains.
+
+*Proposed fix:* Clear `%file_info` in `PreSpawn()` or provide a
+`ClearFileInfoCache()` API. Requires principal approval since it affects
+the engine and all modules.
+
+**Issue B: `read_command`/`ReadCommand` uses shell** (`cf/bin/cf:3290-3303`)
+`read_command(@args)` joins arguments with spaces and passes to
+`open(PIPE, "$command |")` which invokes the shell. Same injection class
+as the `run()` single-string issue (fixed in commit `3e430b1`). Current
+callers use fixed strings, but any future call with user-controlled data
+would be vulnerable. Also has a 100KB output buffer limit.
+
+*Proposed fix:* Rewrite `ReadCommand` to use `open(PIPE, "-|")` with
+`exec(LIST)` (no shell), matching the pattern used in `GeturlCurl`.
+Requires principal approval since it changes engine behavior.
+
+### Validation
+
+| Check | Result |
+|---|---|
+| Tests | 152 ok, 0 failures (8 new: 4 code inspection + 1 load + 2 functional + 1 plan adjustment) |
+| Functional | Module loads, `is_installed()` returns false on Linux (no brew) |

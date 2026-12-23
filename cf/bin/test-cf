@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 144;
+use Test::More tests => 152;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -816,6 +816,34 @@ SKIP: {
     my $pkg_source = Cf::RawReadFile("$libdir/package/cf.pl");
     like($pkg_source, qr/darwin/, "package: dispatches on darwin");
     like($pkg_source, qr/get_module\("brew"\)/, "package: dispatches to brew module on darwin");
+}
+
+# --- Brew module review fixes ---
+{
+    my $libdir = dirname($0) . "/../lib/cf";
+    my $brew_source = Cf::RawReadFile("$libdir/brew/cf.pl");
+
+    # Fix #1: Use lstat directly, not fileinfo() (which caches forever)
+    like($brew_source, qr/lstat\(/, "brew fix #1: uses lstat() for mtime");
+    unlike($brew_source, qr/fileinfo\(\$c\)->mtime/, "brew fix #1: does not use fileinfo() for Cellar mtime");
+
+    # Fix #2: _find_cellar doesn't cache empty result
+    like($brew_source, qr/defined \$cellar && \$cellar ne ''/, "brew fix #2: re-checks when cellar is empty");
+
+    # Fix #3: lstat handles nonexistent Cellar (default mtime 0)
+    like($brew_source, qr/\@st \? \$st\[9\] : 0/, "brew fix #3: defaults mtime to 0 for missing Cellar");
+
+    # Fix #4: Dead $name variable removed
+    unlike($brew_source, qr/my \$name = \$this_vars/, "brew fix #4: dead \$name variable removed");
+
+    # Functional: load the module and call is_installed (brew not on Linux → false)
+    my $mod = eval { Cf::GetModule("brew") };
+    ok(!$@, "brew: module loads without error") or diag("load error: $@");
+    if ($mod) {
+        my $result = eval { $mod->call("is_installed", "nonexistent-pkg-xyz") };
+        ok(!$@, "brew: is_installed() call succeeds (no brew → false)") or diag("call error: $@");
+        ok(!$result, "brew: is_installed() returns false for nonexistent package");
+    }
 }
 
 

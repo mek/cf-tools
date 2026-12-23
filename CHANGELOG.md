@@ -66,6 +66,16 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   to `$this_vars->{...}` lookups with defaults. Module references changed
   from `svc_*` interpolation to `get_module()` calls.
 
+### Fixed
+
+- **Brew module review fixes** (`cf/lib/cf/brew/cf.pl`):
+  - Cache invalidation now uses `lstat()` directly instead of `fileinfo()`
+    (which caches forever in the engine and never sees mtime changes).
+  - `_find_cellar` no longer caches empty results — detects brew installed
+    later in the session.
+  - Nonexistent Cellar directory defaults mtime to 0 (no undef warnings).
+  - Removed dead `$name` variable.
+
 ### Added
 
 - **`brew` module** (`cf/lib/cf/brew/cf.pl`) — Homebrew package management
@@ -75,7 +85,8 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - **`package` dispatcher updated** — now routes `darwin` to the `brew`
   module, in addition to `rhel`→`yumpkg` and `debian`→`aptpkg`.
 - 14 regression tests in `cf/bin/test-cf` covering the bug fixes above.
-- 6 module port tests + 8 brew module tests. Total: 144 tests.
+- 6 module port tests + 8 brew module tests + 8 brew review fix tests.
+  Total: 152 tests.
 - `AGENTS.md` — rules for AI agents working in this repository
 - `ARCHITECTURE.md` — package structure, module contract, state layout
 - `TESTING.md` — test documentation

@@ -2,7 +2,6 @@
 
 use strict;
 
-my $name = $this_vars->{name} // "brew";
 my $required = $this_vars->{required} // "";
 
 # Hash keyed by package name - value is always 1. Has entry for each installed
@@ -22,7 +21,8 @@ my $cellar;
 # Find the Homebrew Cellar directory. Returns empty string if brew is not
 # installed or not in PATH.
 sub _find_cellar {
-    return $cellar if defined $cellar;
+    # Don't cache empty result — brew may be installed later in the session.
+    return $cellar if defined $cellar && $cellar ne '';
 
     my $out = eval { read_command('brew', '--cellar') };
     if ($@ || !defined $out) {
@@ -40,7 +40,10 @@ sub _refresh_installed {
     my $c = _find_cellar();
     return if $c eq '';
 
-    my $mtime = fileinfo($c)->mtime;
+    # Use lstat directly — fileinfo() caches forever and never sees mtime
+    # changes. Default to 0 for nonexistent Cellar (fresh brew install).
+    my @st = lstat($c);
+    my $mtime = @st ? $st[9] : 0;
     return if $installed_mtime == $mtime;
 
     %installed = ();

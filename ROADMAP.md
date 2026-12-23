@@ -80,6 +80,32 @@ Additional macOS module ideas:
 - Homebrew cask support in brew module (GUI applications)
 - macOS defaults/preferences management module
 
+## Engine-level issues (require principal approval)
+
+These affect `cf/bin/cf` and all modules. Flagged during brew module review.
+
+### A. `%file_info` cache never cleared
+
+`GetFileInfo()` caches `Cf::FileInfo` objects in `%file_info` forever
+(`cf/bin/cf:1596`). Code using `fileinfo($path)->mtime` for change
+detection gets stale data after the first call. Affects `aptpkg` and
+`yumpkg` cache invalidation. The `brew` module works around this by using
+`lstat()` directly.
+
+*Proposed fix:* Clear `%file_info` in `PreSpawn()` or add a
+`ClearFileInfoCache()` API. Tradeoff: clearing the cache on every spawn
+adds stat() overhead; providing an API requires module authors to opt in.
+
+### B. `read_command`/`ReadCommand` invokes shell
+
+`read_command(@args)` joins arguments and passes to `open(PIPE, "$cmd |")`
+(`cf/bin/cf:3290-3303`), invoking the shell. Same injection class as the
+`run()` single-string issue. Also has a 100KB output buffer limit.
+
+*Proposed fix:* Rewrite to use `open(PIPE, "-|")` with `exec(LIST)`,
+matching the `GeturlCurl` pattern. Tradeoff: changes behavior for any
+existing callers that depend on shell features (pipes, redirects).
+
 ## Open decisions (require principal)
 
 These are **not** resolved. Do not implement them without explicit sign-off.
