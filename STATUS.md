@@ -8,95 +8,105 @@ Last updated: 2026-12-24
 
 ### Declaration (Intent & Authorization)
 
-**Objective:** M1 — remove Windows dead code from `account/cf.pl`
-(ROADMAP.md action item). **Authorization:** principal selected M1 from
-the roadmap review; BOOTSTRAP.md grants full local mutation and local
-commits inside the fork. Binding decision #2 (POSIX only) covers this
-removal.
+**Objective:** M1 (Windows dead code removal from `account/cf.pl`),
+M2 (aidemgr shell background fix in `yumpkg/cf.pl`), plus a record
+correction for M1. **Authorization:** principal selected M1 then M2
+from the roadmap review; BOOTSTRAP.md grants full local mutation and
+local commits inside the fork. Binding decision #2 (POSIX only)
+covers M1.
 
 ### Assertive (Verified State)
 
-`account/cf.pl`: 731 → 606 lines (2 insertions, 127 deletions). Zero
-Windows references remain (grep-verified for `is_win|Win32|IsLocalSid|
-WinGetMembers|WinSetMembers|local_machine_sid|need_pwconv|os_class|
-cygwin|Administrator|mkpasswd|S-1-5`).
+Three local commits on `dev` this session: `85e5b02` (M1), `3b8e13f`
+(M1 record correction), and the M2 commit.
 
-**Latent bug found and fixed (record corrected 2026-12-24):** the
-removed `WinSetMembers` sub declared `my %flag` but used `%flags`.
-Initial M1 notes described this as a load-breaking compile failure —
-**that was wrong for the engine context**. `LoadPerlMod`'s string eval
-inherits Cf's file-scoped lexical `%flags` (`cf/bin/cf:135`), so the
-fragment compiled and `%flags` silently aliased the engine's modal
-flags hash (latent corruption on the Windows-only path, unreachable on
-POSIX; baseline test-cf passed with the buggy fragment, confirming the
-engine loaded it). Standalone strict compilation does fail on it:
-compile-only check went from 4 "Global symbol %flags" errors to syntax
-OK. Mechanism verified by A/B eval probe (with a lexical `%flags` in
-scope the old fragment compiles; without, strict compile fails). See
-ROADMAP.md engine issue C.
+**M1:** `account/cf.pl` 731 → 606 lines; zero Windows references
+remain. **Record correction (`3b8e13f`):** the M1 commit initially
+claimed the removed `%flag`/`%flags` bug broke module loading on all
+platforms — wrong for the engine context: `LoadPerlMod`'s string eval
+inherits Cf's file-scoped `%flags` lexical (`cf/bin/cf:135`), so the
+fragment compiled and aliased the engine's modal flags hash. Details
+in the M1 unit record below and ROADMAP engine issue C.
 
-| Check | Before | After |
+**M2:** `yumpkg/cf.pl` aidemgr backgrounding no longer uses the shell.
+`run('-sloppy_daemon', "aidemgr --nocheck reinit &")` (single-string
+exec routed through `/bin/sh`) replaced with direct `fork` + list-form
+`exec('aidemgr', '--nocheck', 'reinit')`; child disconnects stdio to
+`/dev/null`; parent deliberately does not wait; change logging
+preserved via `markchange`. No engine change.
+
+| Check | Before session | After M2 |
 |---|---|---|
 | `perl -c cf/bin/cf` | syntax OK | syntax OK |
 | `perl -wc cf/bin/cf` warnings | 1 (copy redefinition) | 1 (unchanged) |
-| account fragment compile-only check | 4 strict errors | syntax OK |
-| `cd cf/bin && perl -I. test-cf` | 163 ok, 0 failures | **177 ok, 0 failures** |
+| `cd cf/bin && perl -I. test-cf` | 163 ok, 0 failures | **182 ok, 0 failures** |
 | `cd cf/bin && sh test-rel` | 30 passed, 0 failed | 30 passed, 0 failed |
+| account fragment compile-only | 4 strict errors | syntax OK |
+| yumpkg fragment compile-only | n/a | syntax OK |
 
-14 new tests in `cf/bin/test-cf` (plan 163→177): 6 source-inspection
-checks (Windows code gone), 7 POSIX-survival checks, 1 compile-only
-check (`perl -c` on the fragment with engine globals declared — does
-NOT execute the module, per AGENTS.md prohibition).
+19 new tests this session (14 M1 + 5 M2), plan 163 → 182. All module
+validation is compile-only + source inspection; no module was executed
+(AGENTS.md prohibition).
 
 **Validation commands (all pass):**
 ```sh
 perl -c cf/bin/cf
 perl -wc cf/bin/cf 2>&1                  # 1 warning (intentional)
-printf 'use strict;\nour ($this_vars, $this_dir, $this_svc);\n' > /tmp/acct_prelude.pl
-cat /tmp/acct_prelude.pl cf/lib/cf/account/cf.pl > /tmp/acct_check.pl
-perl -c /tmp/acct_check.pl               # fragment compile-only check
-cd cf/bin && perl -I. test-cf            # 177 ok, 0 failures
+printf 'use strict;\nour ($this_vars, $this_dir, $this_svc);\n' > /tmp/prelude.pl
+cat /tmp/prelude.pl cf/lib/cf/account/cf.pl > /tmp/acct_check.pl && perl -c /tmp/acct_check.pl
+cat /tmp/prelude.pl cf/lib/cf/yumpkg/cf.pl  > /tmp/yum_check.pl  && perl -c /tmp/yum_check.pl
+cd cf/bin && perl -I. test-cf            # 182 ok, 0 failures
 cd cf/bin && sh test-rel                 # 30 passed, 0 failed
 ```
 
 ### Directive (Next Bounded Step)
 
-**Recommended next unit:** M2 — fix `aidemgr` shell background in
-`yumpkg/cf.pl` (`run('-sloppy_daemon', "aidemgr --nocheck reinit &")`
-uses shell `&`). **Alternative:** M3-M5 (functional tests for module
-loader, `getos`, `package` dispatcher).
+**Recommended next unit:** M3-M5 — functional tests for the module
+loader (`GetModule`/`LoadPerlMod`/`CallModule`), `getos`, and the
+`package` dispatcher. **Alternative:** C1 (resolve the last `perl -wc`
+warning, the intentional `copy` redefinition).
 
 **Awaiting principal decisions (do NOT implement without sign-off):**
 - E1: `%file_info` cache never cleared (affects aptpkg/yumpkg)
 - E2: `read_command` invokes shell (injection class)
+- Engine issue C (new this session): `LoadPerlMod` string eval inherits
+  engine file lexicals — fragments can silently alias engine state
 - D1-D7: PERHOST path, package:configure, $Id$, license, name, BSD, upstream
 
 See `ROADMAP.md` for full details and tradeoffs.
 
 ### Expressive (Risks & Drift)
 
-- **`my $host = get_host();`** at `account/cf.pl:15` is unused (grep:
-  single occurrence in the file). Not Windows code, so left in place —
-  proposed trivial follow-up cleanup, not done in this unit.
-- **`account` module still never executed** — validation is compile-only
-  plus source inspection; runtime behavior on a live system is untested
-  (AGENTS.md prohibits running it: calls `useradd`, `pwconv`, `passwd`).
-- **`BOOTSTRAP.md`** is still untracked. Principal may want to commit it
-  as historical record or delete it.
+- **`run()`'s `-sloppy_daemon` option is now unused** (its only caller
+  was the M2 line). Engine cleanup proposed, not done (engine change).
+- **Remaining shell usage in `yumpkg`** (out of M2 scope, proposed
+  follow-ups): backticks `` `rpm -qa > /var/lib/yumpkg/pkgs.$now` ``
+  and `` `aidemgr check > /dev/null 2>&1` ``, plus `read_command`
+  calls relying on shell redirects (engine issue E2).
+- **`my $host = get_host();`** at `account/cf.pl:15` is unused —
+  proposed trivial cleanup, not done.
+- **`account`/`yumpkg` modules never executed** — runtime behavior on a
+  live system is untested (AGENTS.md prohibits running them).
+- **`BOOTSTRAP.md`** is still untracked. Principal may want to commit
+  it as historical record or delete it.
+- A baseline worktree exists at `/tmp/cf-baseline` (detached HEAD~1,
+  used for the M1 record investigation). Its removal was blocked by
+  the tool approver; principal may want to run
+  `git worktree remove /tmp/cf-baseline --force`.
 - **No CI** — tests must be run manually.
 
 ### Commissive (Durable Obligations)
 
-**Completed:** ROADMAP.md (M1 checked off in Completed, Action Items,
-Stream 3), CHANGELOG.md (Removed/Fixed/Added entries), STATUS.md (this
-handoff), `cf/bin/test-cf` (14 new tests).
+**Completed:** ROADMAP.md, CHANGELOG.md, STATUS.md, and
+`cf/bin/test-cf` updated for M1, the M1 record correction, and M2.
 
-**Outstanding:** None from this unit. Future items are `proposed` in
-ROADMAP.md, not committed obligations.
+**Outstanding:** None from completed work. Future items are `proposed`
+in ROADMAP.md, not committed obligations.
 
 **Suggested next prompt:**
-"Continue from STATUS.md handoff. Start with M2: fix the aidemgr shell
-background in yumpkg/cf.pl. Run tests before and after."
+"Continue from STATUS.md handoff. Start with M3: add functional tests
+for the module loader (GetModule, LoadPerlMod, CallModule). Run tests
+before and after."
 
 ---
 
@@ -182,6 +192,64 @@ from account/cf.pl. Run tests before and after."
 ## Detailed Session History
 
 (Below: per-unit records with commands, evidence, and decisions.)
+
+### M2: aidemgr shell background fix in yumpkg/cf.pl (2026-12-24)
+
+### Change
+
+Replaced `run('-sloppy_daemon', "aidemgr --nocheck reinit &")`
+(`cf/lib/cf/yumpkg/cf.pl`, was line 130) with direct fork/exec:
+
+- Single-string `exec` routes strings containing shell metacharacters
+  through `/bin/sh` — the old call invoked the shell to background
+  aidemgr with `&` (same injection class as the fixed
+  `run("yum clean all")`).
+- New code: `markchange("running: aidemgr --nocheck reinit")` preserves
+  change logging; `fork()`; child disconnects stdio to `/dev/null` and
+  runs `exec('aidemgr', '--nocheck', 'reinit')` in list form (no
+  shell); parent deliberately does not wait (aidemgr runs in the
+  background, reparented to init when cf exits).
+- No engine change. `run()`'s `-sloppy_daemon` option is now unused
+  (this was its only caller) — engine cleanup proposed, not done.
+
+Note: a plain list-form `run('-sloppy_daemon', 'aidemgr', ...)` call
+was NOT sufficient — `run()`'s parent waits on `close(PIPE)`, which
+would block cf for the entire aidemgr reinit without the shell's
+intermediate exit. Hence the direct fork in the module. Fixing this
+properly inside `run()` (parent returns immediately for
+`-sloppy_daemon`) is an engine change, proposed but not done.
+
+### Validation
+
+| Check | Before | After |
+|---|---|---|
+| `perl -c cf/bin/cf` | syntax OK | syntax OK |
+| `perl -wc cf/bin/cf` | 1 warning | 1 warning (unchanged) |
+| yumpkg fragment compile-only | n/a | syntax OK |
+| `cd cf/bin && perl -I. test-cf` | 177 ok | **182 ok, 0 failures** (5 new) |
+| `cd cf/bin && sh test-rel` | 30 passed | 30 passed (unchanged) |
+
+One test initially failed: the M2 `unlike` check matched the old
+command string quoted verbatim in the new code comment. Comment
+reworded to avoid the literal; all tests then passed.
+
+### Tests added (5, plan 177→182)
+
+Source inspection via `Cf::RawReadFile` (yumpkg not executed, per
+AGENTS.md):
+- 2 `unlike`: no `"aidemgr --nocheck reinit &"` single-string call,
+  no `-sloppy_daemon`
+- 3 `like`: list-form `exec('aidemgr', '--nocheck', 'reinit')`,
+  `my $pid = fork();`, `markchange("running: aidemgr --nocheck reinit")`
+
+### What could not be verified
+
+- **Runtime behavior** — yumpkg operations are prohibited from
+  execution (AGENTS.md: calls `yum`, `rpm`, `aidemgr`). The fork/exec
+  path is validated by compilation and source inspection only; a live
+  test needs a disposable RHEL/CentOS VM with aide installed.
+
+---
 
 ### M1: Windows dead code removal from account/cf.pl (2026-12-24)
 

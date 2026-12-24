@@ -170,3 +170,25 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   gone, 7 checks that POSIX operations survive, 1 compile-only check
   (`perl -c` on the fragment — the module itself is not executed, per
   `AGENTS.md`). Total: 177 Perl tests + 30 rel tests.
+
+### Fixed
+
+- **`aidemgr` shell background in `yumpkg`** (`cf/lib/cf/yumpkg/cf.pl`) —
+  `run('-sloppy_daemon', "aidemgr --nocheck reinit &")` passed a single
+  string containing shell metacharacters to `exec`, which routes it
+  through `/bin/sh` (same injection class as the fixed
+  `run("yum clean all")`). Replaced with a direct `fork` plus list-form
+  `exec('aidemgr', '--nocheck', 'reinit')` in the child (stdio
+  disconnected to `/dev/null`); the parent deliberately does not wait,
+  so aidemgr still runs in the background. Change logging preserved via
+  `markchange`. No engine change; `run()`'s `-sloppy_daemon` option is
+  now unused (this was its only caller) — engine cleanup proposed, not
+  done. A plain list-form `run()` call was not sufficient: `run()`'s
+  parent waits on `close(PIPE)`, which would block for the entire
+  aidemgr reinit without the shell's intermediate exit.
+
+### Added
+
+- 5 regression tests for the aidemgr fix (M2) in `cf/bin/test-cf`
+  (source inspection; yumpkg is not executed per `AGENTS.md`).
+  Total: 182 Perl tests + 30 rel tests.

@@ -29,9 +29,13 @@ and are explicitly marked.
 - [x] **M1:** Remove Windows dead code from `account/cf.pl` (~125 lines:
   `$is_win`, `$os_class`, `$need_pwconv`, `Win32::NetAdmin`, cygwin
   `configure` branch, `IsLocalSid`/`WinGetMembers`/`WinSetMembers` subs).
-  Also fixes a latent strict-compile failure (`%flag`/`%flags` in
-  `WinSetMembers`) that prevented the module from loading on all
-  platforms. Tests: 163 → 177.
+  Also removed a `%flag`/`%flags` discrepancy in `WinSetMembers` that
+  aliased the engine's modal flags hash (see engine issue C below).
+  Tests: 163 → 177.
+- [x] **M2:** Fix `aidemgr` shell background in `yumpkg/cf.pl` — replaced
+  `run('-sloppy_daemon', "aidemgr --nocheck reinit &")` (single-string
+  exec routed through `/bin/sh`) with direct `fork` + list-form `exec`;
+  no shell. Tests: 177 → 182.
 
 ## Action Items (prioritized)
 
@@ -46,7 +50,7 @@ and are explicitly marked.
 
 - [x] **M1:** Remove Windows dead code from `account/cf.pl` (~15 refs to
   `$is_win`, `Win32::NetAdmin`, cygwin SIDs — all unreachable)
-- [ ] **M2:** Fix `aidemgr` shell background in `yumpkg/cf.pl:130`
+- [x] **M2:** Fix `aidemgr` shell background in `yumpkg/cf.pl:130`
   (`run('-sloppy_daemon', "aidemgr --nocheck reinit &")` uses shell `&`)
 - [ ] **M3:** Add functional tests for module loader (`GetModule`,
   `LoadPerlMod`, `CallModule`)
@@ -98,7 +102,7 @@ to aptpkg/yumpkg, module loader code path verified. Remaining:
   `PERHOST/<host>/host.ini`) — **design decision D1 below**
 - [ ] Add module loader tests (see M3 above)
 - [x] Remove Windows dead code from `account/cf.pl` (see M1 above)
-- [ ] Fix `aidemgr` shell background in `yumpkg` (see M2 above)
+- [x] Fix `aidemgr` shell background in `yumpkg` (see M2 above)
 
 ## Stream 4: Build engine replacement
 

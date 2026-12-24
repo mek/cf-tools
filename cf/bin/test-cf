@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 177;
+use Test::More tests => 182;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -923,6 +923,20 @@ SKIP: {
     my $compile_out = `perl -c $tmpfile 2>&1`;
     is($? >> 8, 0, "account: cf.pl compiles under strict (compile-only)")
         or diag($compile_out);
+}
+
+# --- M2: aidemgr backgrounded without shell (yumpkg) ---
+{
+    my $libdir = dirname($0) . "/../lib/cf";
+    my $yum_source = Cf::RawReadFile("$libdir/yumpkg/cf.pl");
+
+    # Source inspection only - yumpkg operations are not executed
+    # (AGENTS.md prohibits running yumpkg: calls yum/rpm/aidemgr)
+    unlike($yum_source, qr/"aidemgr --nocheck reinit &"/, "M2: no shell-backgrounded single-string aidemgr call");
+    unlike($yum_source, qr/-sloppy_daemon/, "M2: sloppy_daemon shell path no longer used");
+    like($yum_source, qr/exec\('aidemgr', '--nocheck', 'reinit'\)/, "M2: aidemgr exec'd in list form (no shell)");
+    like($yum_source, qr/my \$pid = fork\(\);/, "M2: aidemgr backgrounded via fork");
+    like($yum_source, qr/markchange\("running: aidemgr --nocheck reinit"\)/, "M2: change still recorded via markchange");
 }
 
 

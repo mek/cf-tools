@@ -127,7 +127,25 @@ sub RealInstall {
         }
 
         Cf::Info("Resetting AIDE database (background process)");
-        run('-sloppy_daemon', "aidemgr --nocheck reinit &");
+        markchange("running: aidemgr --nocheck reinit");
+
+        # Fork and exec directly - no shell, no shell background operator.
+        # The old code passed the aidemgr reinit command with a trailing
+        # shell & as a single string to run(); exec() routes single
+        # strings containing shell metacharacters through /bin/sh.
+        my $pid = fork();
+        die "can't fork: $!" unless defined $pid;
+        if ($pid == 0) {
+            # Child: disconnect stdio and exec aidemgr in list form.
+            open(STDIN, '<', '/dev/null') or die "can't read /dev/null: $!";
+            open(STDOUT, '>', '/dev/null') or die "can't write /dev/null: $!";
+            open(STDERR, '>&', STDOUT) or die "can't dup stdout: $!";
+            exec('aidemgr', '--nocheck', 'reinit');
+            die "cant exec aidemgr: $!";
+        }
+        # Parent: deliberately does not wait - aidemgr runs in the
+        # background and is reparented to init (which reaps it) when
+        # this process exits.
     }
 }
 
