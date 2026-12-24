@@ -206,3 +206,17 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   `ScriptModule` (list-form script exec, non-zero exit error). All
   fixtures are scratch modules created by the test; no prohibited
   module is loaded or executed. Total: 208 Perl tests + 30 rel tests.
+
+### Added
+
+- 23 functional tests for `getos` and the `package` dispatcher (M4+M5)
+  in `cf/bin/test-cf`. M4 (13): OS class/name/version/cpu detection
+  cross-checked against ground truth (/etc/redhat-release,
+  /etc/debian_version, `uname -m`), key consistency (os/all/platform),
+  default key, unknown-key error, CF_OS export. M5 (10): adaptive
+  functional dispatcher test plus dispatch-table and delegation source
+  inspection. The M5 functional test exposed that `getos` detects
+  `fedora` but `package/cf.pl` only maps rhel/debian/darwin, so
+  `cf package:*` dies on Fedora — recorded as proposed item M6 in
+  ROADMAP.md (not fixed; module behavior change needs principal
+  approval). Total: 231 Perl tests + 30 rel tests (1 platform skip).

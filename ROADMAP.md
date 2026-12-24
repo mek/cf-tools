@@ -41,6 +41,13 @@ and are explicitly marked.
   (`$this_vars` plumbing) and old-style (interpolation, `svc_` deps,
   validation), `CallModule` dispatch, op registration, and
   `ScriptModule`. Tests: 182 → 208.
+- [x] **M4+M5:** Functional tests for `getos` (13 tests: class/name/
+  version/cpu cross-checked against /etc/redhat-release,
+  /etc/debian_version, `uname -m`; key consistency; unknown-key error;
+  CF_OS export) and the `package` dispatcher (10 tests: adaptive
+  functional load test + dispatch-table/delegation source inspection).
+  Discovered gap: getos detects `fedora` but `package` only maps
+  rhel/debian/darwin — proposed as M6 below. Tests: 208 → 231.
 
 ## Action Items (prioritized)
 
@@ -59,8 +66,12 @@ and are explicitly marked.
   (`run('-sloppy_daemon', "aidemgr --nocheck reinit &")` uses shell `&`)
 - [x] **M3:** Add functional tests for module loader (`GetModule`,
   `LoadPerlMod`, `CallModule`)
-- [ ] **M4:** Add functional tests for `getos` (OS detection, version parsing)
-- [ ] **M5:** Add functional tests for `package` dispatcher
+- [x] **M4:** Add functional tests for `getos` (OS detection, version parsing)
+- [x] **M5:** Add functional tests for `package` dispatcher
+- [ ] **M6 (proposed):** Map `fedora`/`redhat` in `package/cf.pl` — getos
+  detects these names but the dispatcher only handles rhel/debian/darwin,
+  so `cf package:*` dies on Fedora (found by the M5 functional test).
+  Module behavior change — needs principal approval.
 
 ### Code quality — hygiene
 

@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 208;
+use Test::More tests => 231;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1080,6 +1080,103 @@ EOF_M3SCRIPT
     ok(!$@ && $scall, "M3 ScriptModule: call runs script successfully") or diag("call error: $@");
     eval { $sm->call("fail") };
     like($@, qr/m3script:fail failed/, "M3 ScriptModule: non-zero script exit dies");
+}
+
+# --- M4: getos functional tests (OS detection, version parsing) ---
+{
+    # getos caches its result in %os on first call (already warm from
+    # earlier tests); these tests verify the computed values against
+    # ground truth on this platform and for internal consistency.
+    my $class   = getos("class");
+    my $name    = getos("name");
+    my $version = getos("version");
+    my $cpu     = getos("cpu");
+
+    is($class, $^O, "M4 getos: class matches perl \$^O");
+    ok(length($name) && $name ne 'unknown', "M4 getos: name detected (not unknown)");
+    like($name, qr/^[a-z]+$/, "M4 getos: name is a simple lowercase token");
+    ok(length($version) && $version ne 'unknown', "M4 getos: version detected (not unknown)");
+
+    SKIP: {
+        skip "M4 getos: no /etc/redhat-release on this platform", 1
+            unless -f '/etc/redhat-release';
+        my $line = Cf::RawReadFile('/etc/redhat-release');
+        my ($expect) = $line =~ /(\d[\d.]*)/;
+        is($version, $expect, "M4 getos: version parsed from /etc/redhat-release");
+    }
+    SKIP: {
+        skip "M4 getos: not a debian platform", 1
+            if -f '/etc/redhat-release' || !-f '/etc/debian_version';
+        my $expect = Cf::RawReadFile('/etc/debian_version');
+        chomp $expect;
+        is($version, $expect, "M4 getos: version read from /etc/debian_version");
+    }
+
+    my $uname_m = `uname -m`;
+    chomp $uname_m;
+    is($cpu, $uname_m, "M4 getos: cpu matches uname -m");
+
+    is(getos("os"), "$name-$version", "M4 getos: os key is name-version");
+    is(getos("all"), "$name-$version-$cpu", "M4 getos: all key is name-version-cpu");
+
+    # platform: name-majorversion-cpu on linux/darwin, falls back to all elsewhere
+    my ($major) = split(/\./, $version);
+    my $expect_platform = ($class eq 'linux' || $class eq 'darwin')
+        ? "$name-$major-$cpu"
+        : getos("all");
+    is(getos("platform"), $expect_platform, "M4 getos: platform is name-major-cpu (or all fallback)");
+
+    is(getos(), getos("os"), "M4 getos: default key is os");
+
+    eval { getos("m4_no_such_key") };
+    like($@, qr/getos: unknown key: m4_no_such_key/, "M4 getos: unknown key dies");
+
+    ok(length($ENV{CF_OS}) && $ENV{CF_OS} =~ /\Q$name\E/,
+        "M4 getos: CF_OS environment exported and contains OS name");
+}
+
+# --- M5: package dispatcher tests ---
+{
+    my $libdir = dirname($0) . "/../lib/cf";
+    my $pkg_source = Cf::RawReadFile("$libdir/package/cf.pl");
+
+    # Functional: dispatcher behavior on this platform. getos("name") on
+    # Fedora is 'fedora', which the dispatcher does not map (it handles
+    # rhel/debian/darwin only), so loading package dies here; on a
+    # supported OS it loads and returns a ModuleWrap. Finding recorded
+    # in STATUS.md: getos can produce names (fedora, redhat) that the
+    # dispatcher does not handle.
+    my $osname = getos("name");
+    my $pkg = eval { Cf::GetModule("package") };
+    if ($osname =~ /^(rhel|debian|darwin)$/) {
+        ok(!$@ && $pkg, "M5 package: loads on supported OS ($osname)") or diag("load error: $@");
+        is(ref($pkg), 'Cf::ModuleWrap', "M5 package: returns Cf::ModuleWrap");
+    } else {
+        like($@, qr/no package system for \Q$osname\E/,
+            "M5 package: dies on unsupported OS ($osname) - dispatcher consulted getos");
+        pass("M5 package: ModuleWrap check not applicable (dispatcher died as designed)");
+    }
+
+    # Source inspection: dispatch table and delegation (stable across platforms)
+    like($pkg_source, qr/\$osname eq "rhel".*?get_module\("yumpkg"\)/s,
+        "M5 package: maps rhel to yumpkg");
+    like($pkg_source, qr/\$osname eq "debian".*?get_module\("aptpkg"\)/s,
+        "M5 package: maps debian to aptpkg");
+    like($pkg_source, qr/\$osname eq "darwin".*?get_module\("brew"\)/s,
+        "M5 package: maps darwin to brew");
+    like($pkg_source, qr/no package system for /,
+        "M5 package: dies on unmapped OS class");
+    like($pkg_source, qr/\$svc_realpkg->install\(/,
+        "M5 package: install delegates to real package module");
+    like($pkg_source, qr/\$svc_realpkg->remove\(/,
+        "M5 package: remove delegates to real package module");
+    like($pkg_source, qr/\$svc_realpkg->is_installed\(/,
+        "M5 package: is_installed delegates to real package module");
+    like($pkg_source, qr/boolean_op\('is_installed'\)/,
+        "M5 package: is_installed registered as boolean_op");
+    # Note: configure() calls $svc_realpkg->configure() AND its own
+    # remove/install with package's $required - open decision D7
+    # (possible double-install), intentionally not asserted here.
 }
 
 

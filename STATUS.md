@@ -10,9 +10,10 @@ Last updated: 2026-12-24
 
 **Objective:** M1 (Windows dead code removal from `account/cf.pl`),
 M2 (aidemgr shell background fix in `yumpkg/cf.pl`), M3 (functional
-tests for the module loader), plus a record correction for M1 and
+tests for the module loader), M4+M5 (functional tests for `getos`
+and the `package` dispatcher), plus a record correction for M1 and
 repo hygiene (STATUS SHA references, AGENTS.md no-trailer rule).
-**Authorization:** principal selected M1, M2, then M3 from the
+**Authorization:** principal selected M1, M2, M3, then M4+M5 from the
 roadmap review; BOOTSTRAP.md grants full local mutation and local
 commits inside the fork. Binding decision #2 (POSIX only) covers M1.
 
@@ -20,11 +21,12 @@ commits inside the fork. Binding decision #2 (POSIX only) covers M1.
 
 Session commits on `dev` (oldest first): `13c9f97` (M1), `a0554ee`
 (M1 record correction), `6528253` (M2), `abc1348` (STATUS SHA
-references), `30b716f` (AGENTS.md no-co-author-trailer rule), plus
-this unit's M3 commit. The first three were reworded to remove
-co-author trailers (principal request); their SHAs are post-rewrite,
-with trees verified byte-identical to the pre-rewrite commits (old
-SHAs preserved on branch `backup/pre-trailer-removal`).
+references), `30b716f` (AGENTS.md no-co-author-trailer rule),
+`fe0aac3` (M3), plus this unit's M4+M5 commit. The first three were
+reworded to remove co-author trailers (principal request); their SHAs
+are post-rewrite, with trees verified byte-identical to the
+pre-rewrite commits (old SHAs preserved on branch
+`backup/pre-trailer-removal`).
 
 **M1:** `account/cf.pl` 731 → 606 lines; zero Windows references
 remain. **Record correction (`a0554ee`):** the M1 commit initially
@@ -41,19 +43,20 @@ exec routed through `/bin/sh`) replaced with direct `fork` + list-form
 `/dev/null`; parent deliberately does not wait; change logging
 preserved via `markchange`. No engine change.
 
-| Check | Before session | After M3 |
+| Check | Before session | After M4+M5 |
 |---|---|---|
 | `perl -c cf/bin/cf` | syntax OK | syntax OK |
 | `perl -wc cf/bin/cf` warnings | 1 (copy redefinition) | 1 (unchanged) |
-| `cd cf/bin && perl -I. test-cf` | 163 ok, 0 failures | **208 ok, 0 failures** |
+| `cd cf/bin && perl -I. test-cf` | 163 ok, 0 failures | **231 ok, 0 failures** |
 | `cd cf/bin && sh test-rel` | 30 passed, 0 failed | 30 passed, 0 failed |
 | account fragment compile-only | 4 strict errors | syntax OK |
 | yumpkg fragment compile-only | n/a | syntax OK |
 
-45 new tests this session (14 M1 + 5 M2 + 26 M3), plan 163 → 208.
-Module validation is compile-only + source inspection + loader
-functional tests on test-created scratch modules; no prohibited module
-was executed (AGENTS.md prohibition).
+68 new tests this session (14 M1 + 5 M2 + 26 M3 + 23 M4+M5), plan
+163 → 231. Module validation is compile-only + source inspection +
+loader/getos/dispatcher functional tests on test-created scratch
+modules and platform ground truth; no prohibited module was executed
+(AGENTS.md prohibition).
 
 **Validation commands (all pass):**
 ```sh
@@ -62,17 +65,17 @@ perl -wc cf/bin/cf 2>&1                  # 1 warning (intentional)
 printf 'use strict;\nour ($this_vars, $this_dir, $this_svc);\n' > /tmp/prelude.pl
 cat /tmp/prelude.pl cf/lib/cf/account/cf.pl > /tmp/acct_check.pl && perl -c /tmp/acct_check.pl
 cat /tmp/prelude.pl cf/lib/cf/yumpkg/cf.pl  > /tmp/yum_check.pl  && perl -c /tmp/yum_check.pl
-cd cf/bin && perl -I. test-cf            # 208 ok, 0 failures
+cd cf/bin && perl -I. test-cf            # 231 ok, 0 failures
 cd cf/bin && sh test-rel                 # 30 passed, 0 failed
 ```
 
 ### Directive (Next Bounded Step)
 
-**Recommended next unit:** M4+M5 — functional tests for `getos`
-(OS detection, version parsing) and the `package` dispatcher, following
-the M3 pattern (scratch fixtures, no prohibited module execution).
-**Alternative:** C1 (resolve the last `perl -wc` warning, the
-intentional `copy` redefinition).
+**Recommended next unit:** C1 — resolve the last `perl -wc` warning
+(the intentional `copy` redefinition); small and independent.
+**Alternatives:** C2 (`get_uname` deprecation), C3 (CI), C4 (`!!!`
+comment review), or deciding proposed M6 (fedora/redhat package
+dispatch mapping).
 
 **Awaiting principal decisions (do NOT implement without sign-off):**
 - E1: `%file_info` cache never cleared (affects aptpkg/yumpkg)
@@ -85,6 +88,13 @@ See `ROADMAP.md` for full details and tradeoffs.
 
 ### Expressive (Risks & Drift)
 
+- **Package dispatcher gap (found by M5):** `getos("name")` returns
+  `fedora` on Fedora (and can return `redhat`), but `package/cf.pl`
+  only maps rhel/debian/darwin — so `cf package:*` dies with
+  "no package system for fedora" on this machine. Verified
+  functionally (test 222 asserts exactly this death). Proposed as
+  ROADMAP item M6; not fixed (module behavior change, needs principal
+  approval).
 - **Pre-existing test noise:** `test-cf` emits one
   `:warn:no definitions found for host: <host>` line on first module
   load (`LoadHostVars` finds no `PERHOST/<host>.ini` in the test
@@ -115,15 +125,14 @@ See `ROADMAP.md` for full details and tradeoffs.
 
 **Completed:** ROADMAP.md, CHANGELOG.md, STATUS.md, AGENTS.md, and
 `cf/bin/test-cf` updated for M1, the M1 record correction, M2, the
-trailer-removal rewrite, and M3.
+trailer-removal rewrite, M3, and M4+M5.
 
 **Outstanding:** None from completed work. Future items are `proposed`
 in ROADMAP.md, not committed obligations.
 
 **Suggested next prompt:**
-"Continue from STATUS.md handoff. Start with M4+M5: add functional
-tests for getos and the package dispatcher, following the M3 pattern.
-Run tests before and after."
+"Continue from STATUS.md handoff. Start with C1: resolve the copy
+redefinition warning in cf/bin/cf. Run tests before and after."
 
 ---
 
@@ -209,6 +218,67 @@ from account/cf.pl. Run tests before and after."
 ## Detailed Session History
 
 (Below: per-unit records with commands, evidence, and decisions.)
+
+### M4+M5: getos and package dispatcher functional tests (2026-12-24)
+
+### Change
+
+Added 23 tests to `cf/bin/test-cf` (plan 208 → 231):
+
+**M4 — getos (13 tests).** Verifies detected values against ground
+truth and internal consistency: class matches $^O; name/version/cpu
+detected (not 'unknown'); version cross-checked against
+/etc/redhat-release (first digit-run) and /etc/debian_version
+(platform-conditional SKIP blocks); cpu cross-checked against
+`uname -m`; os/all/platform key consistency (platform =
+name-major-cpu on linux/darwin, all fallback elsewhere); default key
+is 'os'; unknown key dies; CF_OS exported. getos caches in %os on
+first call (warm from earlier tests) — tests verify the cached
+computed values.
+
+**M5 — package dispatcher (10 tests).** Two adaptive functional tests:
+on supported OS classes (rhel/debian/darwin) GetModule("package")
+loads and returns a ModuleWrap; on other classes it dies with
+"no package system for <osname>" (count-stable via pass() for the
+N/A branch). Eight source-inspection tests: dispatch table
+(rhel→yumpkg, debian→aptpkg, darwin→brew), die on unmapped class,
+install/remove/is_installed delegation to $svc_realpkg, boolean_op
+registration. D7 (configure double-delegation) deliberately not
+asserted — open decision.
+
+### Finding: package dispatcher does not map fedora/redhat
+
+The M5 functional test exposed a real gap: on this Fedora machine
+getos("name") = 'fedora' (parsed from /etc/redhat-release), but
+package/cf.pl only maps rhel/debian/darwin, so GetModule("package")
+dies with "no package system for fedora" — `cf package:*` cannot work
+on Fedora (or generic 'redhat'). Evidence: test 222 passes asserting
+exactly this death. Proposed as ROADMAP item M6; NOT fixed (module
+behavior change requires principal approval).
+
+### Validation
+
+| Check | Before | After |
+|---|---|---|
+| `perl -c cf/bin/test-cf` | syntax OK | syntax OK |
+| `cd cf/bin && perl -I. test-cf` | 208 ok | **231 ok, 0 failures** (23 new, 1 platform skip) |
+| `cd cf/bin && sh test-rel` | 30 passed | 30 passed (unchanged) |
+| `perl -wc cf/bin/cf` | 1 warning | 1 warning (unchanged) |
+
+All 23 new tests passed on the first run. The debian cross-check
+SKIPs on this Fedora machine (no /etc/debian_version), as designed.
+
+### What could not be verified
+
+- **M5 functional path on a supported OS** — this machine is Fedora,
+  which the dispatcher rejects; the load-and-delegate path
+  (rhel/debian/darwin) is covered by source inspection only. A live
+  check needs a RHEL/CentOS/Debian/macOS machine or VM.
+- **M4 parsing branches for rhel/centos/aix/darwin** — only the
+  Fedora linux branch is exercised on this machine; other branches
+  are platform-conditional.
+
+---
 
 ### M3: module loader functional tests (2026-12-24)
 
