@@ -219,6 +219,52 @@ from account/cf.pl. Run tests before and after."
 
 (Below: per-unit records with commands, evidence, and decisions.)
 
+### C1: resolve the last perl -wc warning (copy redefinition) (2026-12-24)
+
+### Change
+
+`perl -wc cf/bin/cf` emitted exactly one warning:
+"Subroutine copy redefined at cf/bin/cf line 3574".
+
+Root cause: `use File::Copy;` (line 89) imported File::Copy's `copy()`
+into package Cf; cf's own config-copy operation (`sub copy` at 3574,
+the public module API exported via `push(@EXPORT, '&copy')`) then
+redefined it.
+
+Investigation before editing:
+- All engine uses of File::Copy are already fully-qualified:
+  `File::Copy::copy()` at lines 1469, 2237, 2663.
+- Zero bare `copy()` callers in the engine (grep-verified) — nothing
+  relied on the imported File::Copy semantics.
+- Zero bare `move()`/`cp()`/`mv()` calls in engine or modules; no
+  `sub move/cp/mv` definitions — no other import collisions.
+- test-cf has no tests asserting the warning or the redefinition.
+
+Fix: `use File::Copy;` → `use File::Copy qw();` with an explanatory
+comment. The module still loads (fully-qualified calls work), nothing
+is imported, and the shadowing is eliminated at the root rather than
+silenced with `no warnings`. cf's `sub copy` and its export are
+untouched — no behavior change.
+
+Added 3 regression tests (plan 231 → 234): source check for
+`use File::Copy qw();`, no plain `use File::Copy;`, and
+`File::Copy::copy` still defined.
+
+### Validation
+
+| Check | Before | After |
+|---|---|---|
+| `perl -wc cf/bin/cf` | 1 warning (copy redefined) | **0 warnings** (syntax OK only) |
+| `perl -c cf/bin/cf` | syntax OK | syntax OK |
+| `cd cf/bin && perl -I. test-cf` | 231 ok | **234 ok, 0 failures** (3 new) |
+| `cd cf/bin && sh test-rel` | 30 passed | 30 passed (unchanged) |
+
+The extensive existing `copy()` functional tests (mode, cksum,
+hardlink, recurse, dryrun — tests 239+) all still pass, confirming
+cf's copy operation is unaffected.
+
+---
+
 ### M4+M5: getos and package dispatcher functional tests (2026-12-24)
 
 ### Change

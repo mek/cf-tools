@@ -220,3 +220,18 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   `cf package:*` dies on Fedora — recorded as proposed item M6 in
   ROADMAP.md (not fixed; module behavior change needs principal
   approval). Total: 231 Perl tests + 30 rel tests (1 platform skip).
+
+### Fixed
+
+- **Last `perl -wc` warning: `copy` redefinition (C1)** (`cf/bin/cf`) —
+  `use File::Copy;` imported File::Copy's `copy()` into package Cf,
+  which cf's own config-copy operation (`sub copy`, the public module
+  API) then redefined — hence "Subroutine copy redefined" under -w.
+  Investigation showed all engine uses of File::Copy were already
+  fully-qualified (`File::Copy::copy()` at three call sites) and
+  nothing called the imported `copy()`/`move()` bare, so the import
+  was changed to `use File::Copy qw();`: the module still loads, nothing
+  is imported, and the shadowing (and the warning) is gone at the root
+  rather than silenced. No behavior change — cf's `copy` operation and
+  its export are untouched. Warning count: 1 → 0. Plus 3 regression
+  tests. Total: 234 Perl tests + 30 rel tests.

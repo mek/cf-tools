@@ -86,7 +86,11 @@ use Cwd;
 use English qw( -no_match_vars );
 use Fcntl qw( :DEFAULT :flock);
 use File::Compare;
-use File::Copy;
+# File::Copy is used only via fully-qualified File::Copy::copy() calls;
+# import nothing so its copy() is not shadowed by cf's own copy operation
+# (sub copy below) - that shadowing caused a "Subroutine copy redefined"
+# warning under -w.
+use File::Copy qw();
 use File::Path;
 use File::Basename;
 use File::Find;

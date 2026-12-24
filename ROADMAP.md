@@ -47,7 +47,12 @@ and are explicitly marked.
   CF_OS export) and the `package` dispatcher (10 tests: adaptive
   functional load test + dispatch-table/delegation source inspection).
   Discovered gap: getos detects `fedora` but `package` only maps
-  rhel/debian/darwin — proposed as M6 below. Tests: 208 → 231.
+  rhel/debian/darwin — accepted as M6 below (deferred). Tests: 208 → 231.
+- [x] **C1:** Resolved the last `perl -wc` warning — `use File::Copy;`
+  imported `copy()` which cf's own `sub copy` redefined. Changed to
+  `use File::Copy qw();` (all engine uses were already fully-qualified
+  `File::Copy::copy()`); shadowing eliminated at the root, no behavior
+  change. Warning count: 1 → 0. Tests: 231 → 234.
 
 ## Action Items (prioritized)
 
@@ -76,7 +81,7 @@ and are explicitly marked.
 
 ### Code quality — hygiene
 
-- [ ] **C1:** Resolve `copy` redefinition warning (intentional but fragile)
+- [x] **C1:** Resolve `copy` redefinition warning (intentional but fragile)
 - [ ] **C2:** Address `get_uname` deprecation (comment says "shift to getos")
 - [ ] **C3:** Add CI (GitHub Actions or similar)
 - [ ] **C4:** Review ~30 `!!!` author comments — many are design questions

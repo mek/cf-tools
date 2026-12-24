@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 231;
+use Test::More tests => 234;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1177,6 +1177,18 @@ EOF_M3SCRIPT
     # Note: configure() calls $svc_realpkg->configure() AND its own
     # remove/install with package's $required - open decision D7
     # (possible double-install), intentionally not asserted here.
+}
+
+# --- C1: File::Copy no longer shadowed by cf's copy operation ---
+{
+    my $cf_source = Cf::RawReadFile(dirname($0) . "/cf");
+
+    like($cf_source, qr/use File::Copy qw\(\);/,
+        "C1: File::Copy loaded with empty import list");
+    unlike($cf_source, qr/^use File::Copy;/m,
+        "C1: no plain 'use File::Copy' (its copy() import was redefined by sub copy)");
+    ok(defined &File::Copy::copy,
+        "C1: File::Copy::copy still available for fully-qualified calls");
 }
 
 
