@@ -192,3 +192,17 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - 5 regression tests for the aidemgr fix (M2) in `cf/bin/test-cf`
   (source inspection; yumpkg is not executed per `AGENTS.md`).
   Total: 182 Perl tests + 30 rel tests.
+
+### Added
+
+- 26 functional tests for the module loader (M3) in `cf/bin/test-cf`:
+  `GetModule` (load, `Cf::ModuleWrap` wrap, cache identity via refaddr,
+  unknown-module error), `LoadPerlMod` new-style (`$this_vars` plumbing
+  from site.ini, argument pass-through, unknown-op error), old-style
+  `configure.pl` (variable interpolation, `svc_` dependency loading,
+  unknown-`svc_` skip for compile-only modules, invalid-name
+  rejection), op registration (`GetModuleOps`, `OpResult`),
+  `CallModule` dispatch (GetSession + GetModule + call), and
+  `ScriptModule` (list-form script exec, non-zero exit error). All
+  fixtures are scratch modules created by the test; no prohibited
+  module is loaded or executed. Total: 208 Perl tests + 30 rel tests.

@@ -36,6 +36,11 @@ and are explicitly marked.
   `run('-sloppy_daemon', "aidemgr --nocheck reinit &")` (single-string
   exec routed through `/bin/sh`) with direct `fork` + list-form `exec`;
   no shell. Tests: 177 → 182.
+- [x] **M3:** Functional tests for the module loader — 26 tests covering
+  `GetModule` (load/cache/unknown-module), `LoadPerlMod` new-style
+  (`$this_vars` plumbing) and old-style (interpolation, `svc_` deps,
+  validation), `CallModule` dispatch, op registration, and
+  `ScriptModule`. Tests: 182 → 208.
 
 ## Action Items (prioritized)
 
@@ -52,7 +57,7 @@ and are explicitly marked.
   `$is_win`, `Win32::NetAdmin`, cygwin SIDs — all unreachable)
 - [x] **M2:** Fix `aidemgr` shell background in `yumpkg/cf.pl:130`
   (`run('-sloppy_daemon', "aidemgr --nocheck reinit &")` uses shell `&`)
-- [ ] **M3:** Add functional tests for module loader (`GetModule`,
+- [x] **M3:** Add functional tests for module loader (`GetModule`,
   `LoadPerlMod`, `CallModule`)
 - [ ] **M4:** Add functional tests for `getos` (OS detection, version parsing)
 - [ ] **M5:** Add functional tests for `package` dispatcher
@@ -100,7 +105,7 @@ to aptpkg/yumpkg, module loader code path verified. Remaining:
 - [ ] Fix the `PERHOST` path discrepancy (`LoadHostVars` reads
   `PERHOST/<host>.ini`, generated `init.sh` expects
   `PERHOST/<host>/host.ini`) — **design decision D1 below**
-- [ ] Add module loader tests (see M3 above)
+- [x] Add module loader tests (see M3 above)
 - [x] Remove Windows dead code from `account/cf.pl` (see M1 above)
 - [x] Fix `aidemgr` shell background in `yumpkg` (see M2 above)
 

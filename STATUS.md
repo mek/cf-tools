@@ -9,21 +9,22 @@ Last updated: 2026-12-24
 ### Declaration (Intent & Authorization)
 
 **Objective:** M1 (Windows dead code removal from `account/cf.pl`),
-M2 (aidemgr shell background fix in `yumpkg/cf.pl`), plus a record
-correction for M1. **Authorization:** principal selected M1 then M2
-from the roadmap review; BOOTSTRAP.md grants full local mutation and
-local commits inside the fork. Binding decision #2 (POSIX only)
-covers M1.
+M2 (aidemgr shell background fix in `yumpkg/cf.pl`), M3 (functional
+tests for the module loader), plus a record correction for M1 and
+repo hygiene (STATUS SHA references, AGENTS.md no-trailer rule).
+**Authorization:** principal selected M1, M2, then M3 from the
+roadmap review; BOOTSTRAP.md grants full local mutation and local
+commits inside the fork. Binding decision #2 (POSIX only) covers M1.
 
 ### Assertive (Verified State)
 
-Three local commits on `dev` this session: `13c9f97` (M1), `a0554ee`
-(M1 record correction), and `6528253` (M2). Their messages were
-rewritten later the same session to remove co-author trailers
-(principal request); these are the post-rewrite SHAs, with trees
-verified byte-identical to the pre-rewrite commits (old SHAs preserved
-on branch `backup/pre-trailer-removal`). This reference update is the
-session's fourth commit.
+Session commits on `dev` (oldest first): `13c9f97` (M1), `a0554ee`
+(M1 record correction), `6528253` (M2), `abc1348` (STATUS SHA
+references), `30b716f` (AGENTS.md no-co-author-trailer rule), plus
+this unit's M3 commit. The first three were reworded to remove
+co-author trailers (principal request); their SHAs are post-rewrite,
+with trees verified byte-identical to the pre-rewrite commits (old
+SHAs preserved on branch `backup/pre-trailer-removal`).
 
 **M1:** `account/cf.pl` 731 → 606 lines; zero Windows references
 remain. **Record correction (`a0554ee`):** the M1 commit initially
@@ -40,18 +41,19 @@ exec routed through `/bin/sh`) replaced with direct `fork` + list-form
 `/dev/null`; parent deliberately does not wait; change logging
 preserved via `markchange`. No engine change.
 
-| Check | Before session | After M2 |
+| Check | Before session | After M3 |
 |---|---|---|
 | `perl -c cf/bin/cf` | syntax OK | syntax OK |
 | `perl -wc cf/bin/cf` warnings | 1 (copy redefinition) | 1 (unchanged) |
-| `cd cf/bin && perl -I. test-cf` | 163 ok, 0 failures | **182 ok, 0 failures** |
+| `cd cf/bin && perl -I. test-cf` | 163 ok, 0 failures | **208 ok, 0 failures** |
 | `cd cf/bin && sh test-rel` | 30 passed, 0 failed | 30 passed, 0 failed |
 | account fragment compile-only | 4 strict errors | syntax OK |
 | yumpkg fragment compile-only | n/a | syntax OK |
 
-19 new tests this session (14 M1 + 5 M2), plan 163 → 182. All module
-validation is compile-only + source inspection; no module was executed
-(AGENTS.md prohibition).
+45 new tests this session (14 M1 + 5 M2 + 26 M3), plan 163 → 208.
+Module validation is compile-only + source inspection + loader
+functional tests on test-created scratch modules; no prohibited module
+was executed (AGENTS.md prohibition).
 
 **Validation commands (all pass):**
 ```sh
@@ -60,16 +62,17 @@ perl -wc cf/bin/cf 2>&1                  # 1 warning (intentional)
 printf 'use strict;\nour ($this_vars, $this_dir, $this_svc);\n' > /tmp/prelude.pl
 cat /tmp/prelude.pl cf/lib/cf/account/cf.pl > /tmp/acct_check.pl && perl -c /tmp/acct_check.pl
 cat /tmp/prelude.pl cf/lib/cf/yumpkg/cf.pl  > /tmp/yum_check.pl  && perl -c /tmp/yum_check.pl
-cd cf/bin && perl -I. test-cf            # 182 ok, 0 failures
+cd cf/bin && perl -I. test-cf            # 208 ok, 0 failures
 cd cf/bin && sh test-rel                 # 30 passed, 0 failed
 ```
 
 ### Directive (Next Bounded Step)
 
-**Recommended next unit:** M3-M5 — functional tests for the module
-loader (`GetModule`/`LoadPerlMod`/`CallModule`), `getos`, and the
-`package` dispatcher. **Alternative:** C1 (resolve the last `perl -wc`
-warning, the intentional `copy` redefinition).
+**Recommended next unit:** M4+M5 — functional tests for `getos`
+(OS detection, version parsing) and the `package` dispatcher, following
+the M3 pattern (scratch fixtures, no prohibited module execution).
+**Alternative:** C1 (resolve the last `perl -wc` warning, the
+intentional `copy` redefinition).
 
 **Awaiting principal decisions (do NOT implement without sign-off):**
 - E1: `%file_info` cache never cleared (affects aptpkg/yumpkg)
@@ -82,6 +85,11 @@ See `ROADMAP.md` for full details and tradeoffs.
 
 ### Expressive (Risks & Drift)
 
+- **Pre-existing test noise:** `test-cf` emits one
+  `:warn:no definitions found for host: <host>` line on first module
+  load (`LoadHostVars` finds no `PERHOST/<host>.ini` in the test
+  environment). Observed during M3; verified present in pre-M3 runs —
+  not introduced by M3.
 - **`run()`'s `-sloppy_daemon` option is now unused** (its only caller
   was the M2 line). Engine cleanup proposed, not done (engine change).
 - **Remaining shell usage in `yumpkg`** (out of M2 scope, proposed
@@ -98,20 +106,24 @@ See `ROADMAP.md` for full details and tradeoffs.
   used for the M1 record investigation). Its removal was blocked by
   the tool approver; principal may want to run
   `git worktree remove /tmp/cf-baseline --force`.
+- The pre-rewrite commit SHAs are preserved on branch
+  `backup/pre-trailer-removal`; delete with
+  `git branch -D backup/pre-trailer-removal` when no longer needed.
 - **No CI** — tests must be run manually.
 
 ### Commissive (Durable Obligations)
 
-**Completed:** ROADMAP.md, CHANGELOG.md, STATUS.md, and
-`cf/bin/test-cf` updated for M1, the M1 record correction, and M2.
+**Completed:** ROADMAP.md, CHANGELOG.md, STATUS.md, AGENTS.md, and
+`cf/bin/test-cf` updated for M1, the M1 record correction, M2, the
+trailer-removal rewrite, and M3.
 
 **Outstanding:** None from completed work. Future items are `proposed`
 in ROADMAP.md, not committed obligations.
 
 **Suggested next prompt:**
-"Continue from STATUS.md handoff. Start with M3: add functional tests
-for the module loader (GetModule, LoadPerlMod, CallModule). Run tests
-before and after."
+"Continue from STATUS.md handoff. Start with M4+M5: add functional
+tests for getos and the package dispatcher, following the M3 pattern.
+Run tests before and after."
 
 ---
 
@@ -197,6 +209,57 @@ from account/cf.pl. Run tests before and after."
 ## Detailed Session History
 
 (Below: per-unit records with commands, evidence, and decisions.)
+
+### M3: module loader functional tests (2026-12-24)
+
+### Change
+
+Added 26 functional tests to `cf/bin/test-cf` (plan 182 → 208) covering
+the module loader end to end. All fixtures are scratch modules created
+by the test itself in the temp dir; no prohibited module
+(account/aptpkg/yumpkg/sysvinit) is loaded or executed — brew is used
+for GetModule/CallModule paths (load + `is_installed`, which degrades
+gracefully without brew).
+
+| Area | Tests | What they prove |
+|---|---|---|
+| `GetModule` | 5 | loads brew, returns `Cf::ModuleWrap`, second call returns the cached object (refaddr identity), unknown module dies with `unknown module: <name>` |
+| `LoadPerlMod` new-style | 7 | scratch `cf.pl` + `site.ini`: `$this_vars` plumbing reaches the fragment, `ModuleWrap::call` passes args through, unknown op dies (`Undefined subroutine`), `string_op` registers in `GetModuleOps` and `OpResult` |
+| `LoadPerlMod` old-style | 7 | retained `configure.pl` path: site.ini vars interpolated into the fragment, invalid var names rejected (`bad variable name in module`), `svc_` vars load dependency modules and interpolate references, unknown `svc_` module skipped (compile-only case) and module still callable |
+| `CallModule` | 4 | full dispatch (GetSession + GetModule + call): op runs, brew `is_installed` false on Linux, unknown module dies, unknown op dies |
+| `ScriptModule` | 3 | constructs, `call` runs a scratch script via list-form `system`, non-zero exit dies (`<name>:<op> failed`) |
+
+Also added `use Scalar::Util qw(refaddr);` (core module) for the cache
+identity check, and a defensive `Cf::SetFlags('DRYRUN=0')` at the start
+of the block so `ReadFile` reads real files regardless of flag state
+left by earlier tests.
+
+### Validation
+
+| Check | Before | After |
+|---|---|---|
+| `perl -c cf/bin/test-cf` | syntax OK | syntax OK |
+| `perl -c cf/bin/cf` | syntax OK | syntax OK |
+| `perl -wc cf/bin/cf` | 1 warning | 1 warning (unchanged) |
+| `cd cf/bin && perl -I. test-cf` | 182 ok | **208 ok, 0 failures** (26 new) |
+| `cd cf/bin && sh test-rel` | 30 passed | 30 passed (unchanged) |
+
+All 26 new tests passed on the first run. One pre-existing stderr line
+(`:warn:no definitions found for host: <host>` from `LoadHostVars`)
+appears once per process on first module load; verified present in
+pre-M3 runs, not introduced by this unit.
+
+### What could not be verified
+
+- **`GetModule` path resolution order** (CF_PATH precedence,
+  script-module detection via `-x`) — requires the module to be inside
+  `GetPath()`, which is fixed at engine load; testing it needs a
+  subprocess with a custom `CF_PATH`, out of scope for this unit
+  (in-process tests only).
+- Old-style quote escaping in interpolation (values containing single
+  quotes) — known limitation, not exercised.
+
+---
 
 ### M2: aidemgr shell background fix in yumpkg/cf.pl (2026-12-24)
 

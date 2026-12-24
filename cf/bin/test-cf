@@ -7,11 +7,12 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 182;
+use Test::More tests => 208;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
 use File::Basename;
+use Scalar::Util qw(refaddr);
 
 eval { require "File::chmod"; };
 my $have_file_chmod = !$@;
@@ -937,6 +938,148 @@ SKIP: {
     like($yum_source, qr/exec\('aidemgr', '--nocheck', 'reinit'\)/, "M2: aidemgr exec'd in list form (no shell)");
     like($yum_source, qr/my \$pid = fork\(\);/, "M2: aidemgr backgrounded via fork");
     like($yum_source, qr/markchange\("running: aidemgr --nocheck reinit"\)/, "M2: change still recorded via markchange");
+}
+
+# --- M3: module loader functional tests (GetModule, LoadPerlMod, CallModule) ---
+{
+    # All scratch modules below are created by this test. No prohibited
+    # module (account/aptpkg/yumpkg/sysvinit) is loaded or executed;
+    # brew is used for GetModule/CallModule paths (loading + is_installed
+    # only, which degrades gracefully when brew is absent).
+    Cf::SetFlags('DRYRUN=0');    # ensure ReadFile reads real files, not fakes
+
+    my $m3write = sub {
+        my ($path, $content) = @_;
+        open(my $fh, '>', $path) or die "can't write $path: $!";
+        print $fh $content;
+        close $fh or die "can't close $path: $!";
+    };
+
+    # --- GetModule: load, wrap, cache, unknown-module error ---
+    my $m1 = eval { Cf::GetModule("brew") };
+    ok(!$@ && $m1, "M3 GetModule: loads brew") or diag("load error: $@");
+    is(ref($m1), 'Cf::ModuleWrap', "M3 GetModule: returns Cf::ModuleWrap");
+    my $m2 = Cf::GetModule("brew");
+    is(refaddr($m1), refaddr($m2), "M3 GetModule: second call returns cached object");
+    eval { Cf::GetModule("m3-no-such-module") };
+    ok($@, "M3 GetModule: unknown module dies");
+    like($@, qr/unknown module: m3-no-such-module/, "M3 GetModule: error names the module");
+
+    # --- LoadPerlMod new-style: $this_vars plumbing via scratch module ---
+    my $newdir = "$tmpdir/m3new";
+    mkdir $newdir or die "mkdir $newdir: $!";
+    $m3write->("$newdir/site.ini", "who=world\n");
+    $m3write->("$newdir/cf.pl", <<'EOF_M3NEW');
+# M3 scratch module (new style)
+use strict;
+my $who = $this_vars->{who} // "nobody";
+sub greet {
+    my ($extra) = @_;
+    return "hello $who" . (defined $extra ? " $extra" : "");
+}
+string_op('greet', 'M3 test op');
+EOF_M3NEW
+    my $newmod = eval { Cf::LoadPerlMod("$newdir/cf.pl") };
+    ok(!$@ && $newmod, "M3 LoadPerlMod new-style: loads scratch cf.pl") or diag("load error: $@");
+    is(ref($newmod), 'Cf::ModuleWrap', "M3 LoadPerlMod new-style: returns Cf::ModuleWrap");
+    my $greet = eval { $newmod->call("greet") };
+    is($greet, "hello world", "M3 LoadPerlMod new-style: site.ini var reaches fragment via \$this_vars")
+        or diag("call error: $@");
+    my $greet2 = eval { $newmod->call("greet", "again") };
+    is($greet2, "hello world again", "M3 ModuleWrap::call: passes args through to module sub")
+        or diag("call error: $@");
+    eval { $newmod->call("m3_no_such_op") };
+    like($@, qr/Undefined subroutine/, "M3 ModuleWrap::call: unknown op dies");
+    my %newops = Cf::GetModuleOps("m3new");
+    ok(exists $newops{greet}, "M3 op registration: string_op registers op in GetModuleOps");
+    is(Cf::OpResult("m3new:greet"), 'string', "M3 op registration: string_op records result type");
+
+    # --- LoadPerlMod old-style: retained configure.pl path ---
+    my $olddir = "$tmpdir/m3old";
+    mkdir $olddir or die "mkdir $olddir: $!";
+    $m3write->("$olddir/site.ini", "who=oldworld\n");
+    $m3write->("$olddir/configure.pl", <<'EOF_M3OLD');
+# M3 scratch module (old style) - $who is interpolated by LoadPerlMod
+sub greet {
+    return "hello $who";
+}
+string_op('greet', 'M3 old-style test op');
+EOF_M3OLD
+    my $oldmod = eval { Cf::LoadPerlMod("$olddir/configure.pl") };
+    ok(!$@ && $oldmod, "M3 LoadPerlMod old-style: loads scratch configure.pl") or diag("load error: $@");
+    my $oldgreet = eval { $oldmod->call("greet") };
+    is($oldgreet, "hello oldworld", "M3 LoadPerlMod old-style: site.ini var interpolated into fragment")
+        or diag("call error: $@");
+
+    # old-style rejects invalid variable names
+    my $baddir = "$tmpdir/m3bad";
+    mkdir $baddir or die "mkdir $baddir: $!";
+    $m3write->("$baddir/site.ini", "bad-name=1\n");
+    $m3write->("$baddir/configure.pl", "sub noop { return 1; }\n");
+    eval { Cf::LoadPerlMod("$baddir/configure.pl") };
+    like($@, qr/bad variable name in module m3bad: bad-name/, "M3 LoadPerlMod old-style: rejects invalid variable names");
+
+    # old-style svc_ var: loads dependency module, interpolates a reference
+    my $svcdir = "$tmpdir/m3svc";
+    mkdir $svcdir or die "mkdir $svcdir: $!";
+    $m3write->("$svcdir/site.ini", "svc_dep=brew\n");
+    $m3write->("$svcdir/configure.pl", <<'EOF_M3SVC');
+# M3 scratch module (old style) - $svc_dep interpolated as module reference
+sub depname {
+    return $svc_dep->{name};
+}
+string_op('depname');
+EOF_M3SVC
+    my $svcmod = eval { Cf::LoadPerlMod("$svcdir/configure.pl") };
+    ok(!$@ && $svcmod, "M3 LoadPerlMod old-style: svc_ var loads dependency module") or diag("load error: $@");
+    my $depname = eval { $svcmod->call("depname") };
+    is($depname, "brew", "M3 LoadPerlMod old-style: svc_ var interpolates module reference")
+        or diag("call error: $@");
+
+    # old-style svc_ var naming an unknown module is skipped (compile-only modules)
+    my $missdir = "$tmpdir/m3svcmiss";
+    mkdir $missdir or die "mkdir $missdir: $!";
+    $m3write->("$missdir/site.ini", "svc_dep=m3-no-such-module\n");
+    $m3write->("$missdir/configure.pl", <<'EOF_M3MISS');
+# M3 scratch module (old style) - does not reference the skipped $svc_dep
+sub noop {
+    return "ok";
+}
+string_op('noop');
+EOF_M3MISS
+    my $missmod = eval { Cf::LoadPerlMod("$missdir/configure.pl") };
+    ok(!$@ && $missmod, "M3 LoadPerlMod old-style: unknown svc_ module is skipped") or diag("load error: $@");
+    my $noop = eval { $missmod->call("noop") };
+    is($noop, "ok", "M3 LoadPerlMod old-style: module still callable after skipped svc_ var")
+        or diag("call error: $@");
+
+    # --- CallModule: full dispatch path (GetSession + GetModule + call) ---
+    my $ci = eval { Cf::CallModule("brew", "is_installed", "m3-nonexistent-pkg") };
+    ok(!$@, "M3 CallModule: dispatches to module op") or diag("call error: $@");
+    ok(!$ci, "M3 CallModule: brew is_installed false on Linux (no brew)");
+    eval { Cf::CallModule("m3-no-such-module", "op") };
+    like($@, qr/unknown module: m3-no-such-module/, "M3 CallModule: unknown module dies");
+    eval { Cf::CallModule("brew", "m3_no_such_op") };
+    like($@, qr/Undefined subroutine/, "M3 CallModule: unknown op dies");
+
+    # --- ScriptModule: script-backed module wrapper ---
+    my $scrdir = "$tmpdir/m3script";
+    mkdir $scrdir or die "mkdir $scrdir: $!";
+    my $script = "$scrdir/configure";
+    $m3write->($script, <<'EOF_M3SCRIPT');
+#!/bin/sh
+if [ "$1" = "fail" ]; then
+    exit 1
+fi
+exit 0
+EOF_M3SCRIPT
+    chmod 0755, $script or die "chmod $script: $!";
+    my $sm = Cf::ScriptModule->new("m3script", $script);
+    ok($sm, "M3 ScriptModule: constructs");
+    my $scall = eval { $sm->call("ok") };
+    ok(!$@ && $scall, "M3 ScriptModule: call runs script successfully") or diag("call error: $@");
+    eval { $sm->call("fail") };
+    like($@, qr/m3script:fail failed/, "M3 ScriptModule: non-zero script exit dies");
 }
 
 
