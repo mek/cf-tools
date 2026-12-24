@@ -17,11 +17,16 @@ covers M1.
 
 ### Assertive (Verified State)
 
-Three local commits on `dev` this session: `85e5b02` (M1), `3b8e13f`
-(M1 record correction), and the M2 commit.
+Three local commits on `dev` this session: `13c9f97` (M1), `a0554ee`
+(M1 record correction), and `6528253` (M2). Their messages were
+rewritten later the same session to remove co-author trailers
+(principal request); these are the post-rewrite SHAs, with trees
+verified byte-identical to the pre-rewrite commits (old SHAs preserved
+on branch `backup/pre-trailer-removal`). This reference update is the
+session's fourth commit.
 
 **M1:** `account/cf.pl` 731 → 606 lines; zero Windows references
-remain. **Record correction (`3b8e13f`):** the M1 commit initially
+remain. **Record correction (`a0554ee`):** the M1 commit initially
 claimed the removed `%flag`/`%flags` bug broke module loading on all
 platforms — wrong for the engine context: `LoadPerlMod`'s string eval
 inherits Cf's file-scoped `%flags` lexical (`cf/bin/cf:135`), so the
