@@ -159,6 +159,23 @@ adds stat() overhead; providing an API requires module authors to opt in.
 matching the `GeturlCurl` pattern. Tradeoff: changes behavior for any
 existing callers that depend on shell features (pipes, redirects).
 
+### C. `LoadPerlMod` string eval inherits engine file lexicals
+
+`LoadPerlMod` evals module fragments as a string inside `cf/bin/cf`, so
+the eval inherits the engine's file-scoped lexicals (`my %flags` at
+`cf/bin/cf:135`, `$update`, etc.). A module fragment that uses an
+undeclared variable whose name collides with an engine lexical silently
+aliases engine state instead of failing strict compilation. Found during
+M1: the old `account/cf.pl` `WinSetMembers` used undeclared `%flags`,
+which resolved to the engine's modal flags hash (verified by A/B eval
+probe; baseline tests passed with the buggy fragment). On POSIX the
+path was unreachable, so no live system was affected.
+
+*Proposed fix:* Compile fragments without inheriting engine lexicals
+(e.g. wrap the eval so no engine lexicals are in scope, or pre-declare
+strict-checked globals). Tradeoff: engine-level change affecting all
+modules; requires principal approval.
+
 ## Open decisions (require principal)
 
 These are **not** resolved. Do not implement them without explicit sign-off.

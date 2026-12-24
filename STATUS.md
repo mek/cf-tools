@@ -21,11 +21,19 @@ Windows references remain (grep-verified for `is_win|Win32|IsLocalSid|
 WinGetMembers|WinSetMembers|local_machine_sid|need_pwconv|os_class|
 cygwin|Administrator|mkpasswd|S-1-5`).
 
-**Latent bug found and fixed:** the removed `WinSetMembers` sub declared
-`my %flag` but used `%flags` — a strict violation that broke compilation
-of the whole fragment on **all platforms**. Before: compile-only check
-failed with 4 "Global symbol %flags" errors. After: syntax OK. The
-account module could not be loaded at all before this change.
+**Latent bug found and fixed (record corrected 2026-12-24):** the
+removed `WinSetMembers` sub declared `my %flag` but used `%flags`.
+Initial M1 notes described this as a load-breaking compile failure —
+**that was wrong for the engine context**. `LoadPerlMod`'s string eval
+inherits Cf's file-scoped lexical `%flags` (`cf/bin/cf:135`), so the
+fragment compiled and `%flags` silently aliased the engine's modal
+flags hash (latent corruption on the Windows-only path, unreachable on
+POSIX; baseline test-cf passed with the buggy fragment, confirming the
+engine loaded it). Standalone strict compilation does fail on it:
+compile-only check went from 4 "Global symbol %flags" errors to syntax
+OK. Mechanism verified by A/B eval probe (with a lexical `%flags` in
+scope the old fragment compiles; without, strict compile fails). See
+ROADMAP.md engine issue C.
 
 | Check | Before | After |
 |---|---|---|
@@ -191,12 +199,20 @@ Removed all Windows/Cygwin code from `cf/lib/cf/account/cf.pl`
 | `configure` | cygwin branch mapping Administrator to root |
 | File tail | "Private functions" section: `$local_machine_sid` detection via `mkpasswd`, `IsLocalSid`, `WinGetMembers`, `WinSetMembers` |
 
-**Latent bug found:** `WinSetMembers` declared `my %flag` but used
-`%flags` — under `use strict` (which `LoadPerlMod` prepends when
-eval'ing fragments) this is a compile error, so the account module
-failed to load on **all** platforms, not just Windows. Verified with a
-compile-only check before (4 "Global symbol %flags" errors) and after
-(syntax OK). The module itself was never executed, per AGENTS.md.
+**Latent bug found (record corrected):** `WinSetMembers` declared
+`my %flag` but used `%flags`. Initially recorded as a compile failure
+that broke loading on all platforms — **incorrect for the engine
+context**: `LoadPerlMod`'s string eval inherits Cf's file-scoped lexical
+`%flags` (`cf/bin/cf:135`), so the fragment compiled and `%flags`
+aliased the engine's modal flags hash. Evidence: baseline test-cf
+(163 tests) passed with the old fragment, including "yumpkg: module
+loads without error" (yumpkg's top level eagerly loads account); A/B
+eval probe showed the old fragment compiles when a lexical `%flags` is
+in scope and fails strict compilation without one. Actual impact:
+latent corruption of engine modal flags on the Windows-only path
+(unreachable on POSIX, so no live system affected). Standalone
+compile-only check: 4 strict errors before, syntax OK after. The module
+itself was never executed, per AGENTS.md.
 
 **Left in place (out of scope):** `my $host = get_host();` at line 15 is
 unused but is not Windows code — flagged as proposed follow-up.

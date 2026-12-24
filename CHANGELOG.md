@@ -152,12 +152,16 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 
 ### Fixed
 
-- **Latent compile failure in `account` module** — the removed
-  `WinSetMembers` sub declared `my %flag` but used `%flags`, a strict
-  violation that broke compilation of the entire fragment on all
-  platforms (the module could not be loaded at all). Found via a
-  compile-only check (`perl -c` on the fragment with engine globals
-  declared); removed along with the Windows dead code above.
+- **Undeclared `%flags` in `account` module** — the removed
+  `WinSetMembers` sub declared `my %flag` but used `%flags`. Inside the
+  engine this did **not** break loading: `LoadPerlMod`'s string eval
+  inherits Cf's file-scoped lexical `%flags` (`cf/bin/cf:135`), so the
+  fragment compiled and `%flags` silently aliased the engine's modal
+  flags hash (latent state corruption on the Windows-only path,
+  unreachable on POSIX). Standalone strict compilation does fail on it.
+  Found via a compile-only check plus an A/B eval probe; removed along
+  with the Windows dead code above. (Corrects the initial M1 commit
+  message, which described this as a load-breaking compile failure.)
 
 ### Added
 

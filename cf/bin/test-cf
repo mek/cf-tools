@@ -910,8 +910,11 @@ SKIP: {
     like($account_source, qr/run\('pwconv'\)/, "account: pwconv still synced after passwd changes");
 
     # Compile-only check (perl -c does not execute the module). Regression:
-    # the removed WinSetMembers sub declared my %flag but used %flags, a
-    # strict violation that broke compilation of the whole fragment.
+    # the removed WinSetMembers sub declared my %flag but used %flags.
+    # Standalone strict compilation fails on that (this test), but inside
+    # the engine LoadPerlMod's string eval inherits Cf's file-scoped
+    # lexical %flags (cf/bin/cf:135), so the fragment compiled and
+    # %flags silently aliased the engine's modal flags hash instead.
     my $tmpfile = "$tmpdir/account_compile_check.pl";
     open(my $fh, '>', $tmpfile) or die "can't write $tmpfile: $!";
     print $fh "use strict;\nour (\$this_vars, \$this_dir, \$this_svc);\n";
