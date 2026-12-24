@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 163;
+use Test::More tests => 177;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -884,6 +884,42 @@ SKIP: {
 
     # Q6: File::chmod warnings suppressed
     like($cf_source, qr/no warnings 'once'/, "Q6: 'no warnings once' for File::chmod globals");
+}
+
+# --- M1: Windows dead code removed from account module ---
+{
+    my $libdir = dirname($0) . "/../lib/cf";
+    my $account_source = Cf::RawReadFile("$libdir/account/cf.pl");
+
+    # Windows code gone (source inspection only - module is not executed,
+    # per AGENTS.md prohibition on running the account module)
+    unlike($account_source, qr/\$is_win/, "account: no \$is_win references remain");
+    unlike($account_source, qr/Win32/, "account: no Win32 references remain");
+    unlike($account_source, qr/IsLocalSid|WinGetMembers|WinSetMembers/, "account: no Windows SID/member subs remain");
+    unlike($account_source, qr/cygwin/i, "account: no cygwin references remain");
+    unlike($account_source, qr/\$need_pwconv/, "account: no \$need_pwconv flag remains");
+    unlike($account_source, qr/\$os_class/, "account: no \$os_class variable remains");
+
+    # POSIX functionality intact
+    like($account_source, qr/sub adduser\b/, "account: adduser op still defined");
+    like($account_source, qr/sub AddUser\b/, "account: AddUser still defined");
+    like($account_source, qr/sub AddGroup\b/, "account: AddGroup still defined");
+    like($account_source, qr/sub DeleteUser\b/, "account: DeleteUser still defined");
+    like($account_source, qr/sub configure\b/, "account: configure still defined");
+    like($account_source, qr/sub makepass\b/, "account: makepass still defined");
+    like($account_source, qr/run\('pwconv'\)/, "account: pwconv still synced after passwd changes");
+
+    # Compile-only check (perl -c does not execute the module). Regression:
+    # the removed WinSetMembers sub declared my %flag but used %flags, a
+    # strict violation that broke compilation of the whole fragment.
+    my $tmpfile = "$tmpdir/account_compile_check.pl";
+    open(my $fh, '>', $tmpfile) or die "can't write $tmpfile: $!";
+    print $fh "use strict;\nour (\$this_vars, \$this_dir, \$this_svc);\n";
+    print $fh $account_source;
+    close $fh;
+    my $compile_out = `perl -c $tmpfile 2>&1`;
+    is($? >> 8, 0, "account: cf.pl compiles under strict (compile-only)")
+        or diag($compile_out);
 }
 
 

@@ -1,10 +1,98 @@
 # Status
 
-Last updated: 2025-12-23
+Last updated: 2026-12-24
 
 ---
 
-## Session Handoff (2025-12-23) — READ THIS FIRST
+## Session Handoff (2026-12-24) — READ THIS FIRST
+
+### Declaration (Intent & Authorization)
+
+**Objective:** M1 — remove Windows dead code from `account/cf.pl`
+(ROADMAP.md action item). **Authorization:** principal selected M1 from
+the roadmap review; BOOTSTRAP.md grants full local mutation and local
+commits inside the fork. Binding decision #2 (POSIX only) covers this
+removal.
+
+### Assertive (Verified State)
+
+`account/cf.pl`: 731 → 606 lines (2 insertions, 127 deletions). Zero
+Windows references remain (grep-verified for `is_win|Win32|IsLocalSid|
+WinGetMembers|WinSetMembers|local_machine_sid|need_pwconv|os_class|
+cygwin|Administrator|mkpasswd|S-1-5`).
+
+**Latent bug found and fixed:** the removed `WinSetMembers` sub declared
+`my %flag` but used `%flags` — a strict violation that broke compilation
+of the whole fragment on **all platforms**. Before: compile-only check
+failed with 4 "Global symbol %flags" errors. After: syntax OK. The
+account module could not be loaded at all before this change.
+
+| Check | Before | After |
+|---|---|---|
+| `perl -c cf/bin/cf` | syntax OK | syntax OK |
+| `perl -wc cf/bin/cf` warnings | 1 (copy redefinition) | 1 (unchanged) |
+| account fragment compile-only check | 4 strict errors | syntax OK |
+| `cd cf/bin && perl -I. test-cf` | 163 ok, 0 failures | **177 ok, 0 failures** |
+| `cd cf/bin && sh test-rel` | 30 passed, 0 failed | 30 passed, 0 failed |
+
+14 new tests in `cf/bin/test-cf` (plan 163→177): 6 source-inspection
+checks (Windows code gone), 7 POSIX-survival checks, 1 compile-only
+check (`perl -c` on the fragment with engine globals declared — does
+NOT execute the module, per AGENTS.md prohibition).
+
+**Validation commands (all pass):**
+```sh
+perl -c cf/bin/cf
+perl -wc cf/bin/cf 2>&1                  # 1 warning (intentional)
+printf 'use strict;\nour ($this_vars, $this_dir, $this_svc);\n' > /tmp/acct_prelude.pl
+cat /tmp/acct_prelude.pl cf/lib/cf/account/cf.pl > /tmp/acct_check.pl
+perl -c /tmp/acct_check.pl               # fragment compile-only check
+cd cf/bin && perl -I. test-cf            # 177 ok, 0 failures
+cd cf/bin && sh test-rel                 # 30 passed, 0 failed
+```
+
+### Directive (Next Bounded Step)
+
+**Recommended next unit:** M2 — fix `aidemgr` shell background in
+`yumpkg/cf.pl` (`run('-sloppy_daemon', "aidemgr --nocheck reinit &")`
+uses shell `&`). **Alternative:** M3-M5 (functional tests for module
+loader, `getos`, `package` dispatcher).
+
+**Awaiting principal decisions (do NOT implement without sign-off):**
+- E1: `%file_info` cache never cleared (affects aptpkg/yumpkg)
+- E2: `read_command` invokes shell (injection class)
+- D1-D7: PERHOST path, package:configure, $Id$, license, name, BSD, upstream
+
+See `ROADMAP.md` for full details and tradeoffs.
+
+### Expressive (Risks & Drift)
+
+- **`my $host = get_host();`** at `account/cf.pl:15` is unused (grep:
+  single occurrence in the file). Not Windows code, so left in place —
+  proposed trivial follow-up cleanup, not done in this unit.
+- **`account` module still never executed** — validation is compile-only
+  plus source inspection; runtime behavior on a live system is untested
+  (AGENTS.md prohibits running it: calls `useradd`, `pwconv`, `passwd`).
+- **`BOOTSTRAP.md`** is still untracked. Principal may want to commit it
+  as historical record or delete it.
+- **No CI** — tests must be run manually.
+
+### Commissive (Durable Obligations)
+
+**Completed:** ROADMAP.md (M1 checked off in Completed, Action Items,
+Stream 3), CHANGELOG.md (Removed/Fixed/Added entries), STATUS.md (this
+handoff), `cf/bin/test-cf` (14 new tests).
+
+**Outstanding:** None from this unit. Future items are `proposed` in
+ROADMAP.md, not committed obligations.
+
+**Suggested next prompt:**
+"Continue from STATUS.md handoff. Start with M2: fix the aidemgr shell
+background in yumpkg/cf.pl. Run tests before and after."
+
+---
+
+## Session Handoff (2025-12-23)
 
 ### Declaration (Intent & Authorization)
 
@@ -86,6 +174,61 @@ from account/cf.pl. Run tests before and after."
 ## Detailed Session History
 
 (Below: per-unit records with commands, evidence, and decisions.)
+
+### M1: Windows dead code removal from account/cf.pl (2026-12-24)
+
+### Change
+
+Removed all Windows/Cygwin code from `cf/lib/cf/account/cf.pl`
+(731 → 606 lines, net -125):
+
+| Region | Removed |
+|---|---|
+| Top-level init | `$os_class`, `$is_win`, `$need_pwconv`, `if ($is_win) { require Win32::NetAdmin; }` |
+| `AddUser` / `DeleteUser` | `if ($need_pwconv)` wrappers — `run('pwconv')` now unconditional (flag was always true on POSIX) |
+| `AddGroup` (existing-group branch) | `$is_win && IsLocalSid($old{PASSWD})` branch calling `WinGetMembers` |
+| `AddGroup` (write-back) | `$is_win && IsLocalSid($o->{PASSWD})` block calling `WinSetMembers` |
+| `configure` | cygwin branch mapping Administrator to root |
+| File tail | "Private functions" section: `$local_machine_sid` detection via `mkpasswd`, `IsLocalSid`, `WinGetMembers`, `WinSetMembers` |
+
+**Latent bug found:** `WinSetMembers` declared `my %flag` but used
+`%flags` — under `use strict` (which `LoadPerlMod` prepends when
+eval'ing fragments) this is a compile error, so the account module
+failed to load on **all** platforms, not just Windows. Verified with a
+compile-only check before (4 "Global symbol %flags" errors) and after
+(syntax OK). The module itself was never executed, per AGENTS.md.
+
+**Left in place (out of scope):** `my $host = get_host();` at line 15 is
+unused but is not Windows code — flagged as proposed follow-up.
+
+### Validation
+
+| Check | Before | After |
+|---|---|---|
+| `perl -c cf/bin/cf` | syntax OK | syntax OK |
+| `perl -wc cf/bin/cf` | 1 warning | 1 warning (unchanged) |
+| account fragment compile-only (`perl -c` with prelude) | 4 strict errors | syntax OK |
+| `grep -E 'is_win\|Win32\|cygwin\|...' account/cf.pl` | ~26 matches | 0 matches |
+| `cd cf/bin && perl -I. test-cf` | 163 ok | **177 ok, 0 failures** (14 new) |
+| `cd cf/bin && sh test-rel` | 30 passed | 30 passed (unchanged) |
+
+### Tests added (14, plan 163→177)
+
+Source inspection via `Cf::RawReadFile` (module not executed):
+- 6 `unlike` checks: no `$is_win`, `Win32`, `IsLocalSid`/`WinGetMembers`/
+  `WinSetMembers`, `cygwin` (case-insensitive), `$need_pwconv`, `$os_class`
+- 7 `like` checks: `adduser`, `AddUser`, `AddGroup`, `DeleteUser`,
+  `configure`, `makepass`, `run('pwconv')` all survive
+- 1 compile-only check: writes fragment plus `our ($this_vars, $this_dir,
+  $this_svc)` prelude to a temp file, runs `perl -c` on it
+
+### What could not be verified
+
+- **Runtime behavior of the account module** — prohibited by AGENTS.md
+  (calls `useradd`, `pwconv`, `passwd`). Validation is compile-only plus
+  source inspection. A live-system test would need a disposable VM.
+
+---
 
 ### Unit 1: Bootstrap (original objective)
 

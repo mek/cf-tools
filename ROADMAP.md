@@ -26,6 +26,12 @@ and are explicitly marked.
 - [x] Quick wins Q3-Q6: Darwin branch in `getos`, `.gitignore`, forward
   declarations for `CheckFile`/`Tidy`, `File::chmod` warning suppression.
   Warning count: 6 → 1.
+- [x] **M1:** Remove Windows dead code from `account/cf.pl` (~125 lines:
+  `$is_win`, `$os_class`, `$need_pwconv`, `Win32::NetAdmin`, cygwin
+  `configure` branch, `IsLocalSid`/`WinGetMembers`/`WinSetMembers` subs).
+  Also fixes a latent strict-compile failure (`%flag`/`%flags` in
+  `WinSetMembers`) that prevented the module from loading on all
+  platforms. Tests: 163 → 177.
 
 ## Action Items (prioritized)
 
@@ -38,7 +44,7 @@ and are explicitly marked.
 
 ### Module fixes — medium effort, need testing
 
-- [ ] **M1:** Remove Windows dead code from `account/cf.pl` (~15 refs to
+- [x] **M1:** Remove Windows dead code from `account/cf.pl` (~15 refs to
   `$is_win`, `Win32::NetAdmin`, cygwin SIDs — all unreachable)
 - [ ] **M2:** Fix `aidemgr` shell background in `yumpkg/cf.pl:130`
   (`run('-sloppy_daemon', "aidemgr --nocheck reinit &")` uses shell `&`)
@@ -91,7 +97,7 @@ to aptpkg/yumpkg, module loader code path verified. Remaining:
   `PERHOST/<host>.ini`, generated `init.sh` expects
   `PERHOST/<host>/host.ini`) — **design decision D1 below**
 - [ ] Add module loader tests (see M3 above)
-- [ ] Remove Windows dead code from `account/cf.pl` (see M1 above)
+- [x] Remove Windows dead code from `account/cf.pl` (see M1 above)
 - [ ] Fix `aidemgr` shell background in `yumpkg` (see M2 above)
 
 ## Stream 4: Build engine replacement

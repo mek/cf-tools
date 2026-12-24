@@ -136,3 +136,33 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - `CHANGELOG.md` — this file
 - `docs/config-format.md` — configuration file format specification
 - `docs/writing-modules.md` — module authoring guide (skeleton)
+
+### Removed
+
+- **Windows dead code in `account` module** (`cf/lib/cf/account/cf.pl`) —
+  Removed ~125 lines of unreachable Windows/Cygwin code: the `$is_win`
+  flag, `$os_class`, `$need_pwconv`, `require Win32::NetAdmin`, the
+  cygwin `configure()` branch (Administrator root-account mapping), and
+  the `IsLocalSid`/`WinGetMembers`/`WinSetMembers` subs with
+  `$local_machine_sid` detection via `mkpasswd`. POSIX behavior
+  unchanged: `pwconv` now runs unconditionally in the system-v/shadow
+  branch, matching the previous always-true `$need_pwconv`. Completes
+  the Windows-removal breaking change listed above (engine code was
+  removed earlier; this was the last module holding Windows code).
+
+### Fixed
+
+- **Latent compile failure in `account` module** — the removed
+  `WinSetMembers` sub declared `my %flag` but used `%flags`, a strict
+  violation that broke compilation of the entire fragment on all
+  platforms (the module could not be loaded at all). Found via a
+  compile-only check (`perl -c` on the fragment with engine globals
+  declared); removed along with the Windows dead code above.
+
+### Added
+
+- 14 regression tests for the account module cleanup (M1) in
+  `cf/bin/test-cf`: 6 source-inspection checks that Windows code is
+  gone, 7 checks that POSIX operations survive, 1 compile-only check
+  (`perl -c` on the fragment — the module itself is not executed, per
+  `AGENTS.md`). Total: 177 Perl tests + 30 rel tests.

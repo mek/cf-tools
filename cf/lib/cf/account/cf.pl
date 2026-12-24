@@ -14,13 +14,6 @@ my $make_homes_mode = $this_vars->{make_homes_mode} // "";
 
 my $host = get_host();
 
-my $os_class = getos("class");
-my $is_win = (getos() =~ /^win/);
-my $need_pwconv = !$is_win;
-if ($is_win) {
-    require Win32::NetAdmin;
-}
-
 # Convert home globs to regular expressions.
 my @make_home_regex = ();
 foreach my $globstr (split(" ", $make_homes_matching)) {
@@ -270,9 +263,7 @@ sub AddUser($;$) {
 	setline("/etc/passwd", "^$name:", $line);
 
 	# Sync the shadow file
-	if ($need_pwconv) {
-	    run('pwconv') if (changes($initial));
-	}
+	run('pwconv') if (changes($initial));
 
 	if ($o->{PASSWD} eq "*LK*") {
 	    # Want the password locked out (set to invalid string)
@@ -327,9 +318,7 @@ sub DeleteUser($) {
 	deletelines("/etc/passwd", "^$name:");
 
 	# Sync the shadow file
-	if ($need_pwconv) {
-	    run('pwconv') if (changes($initial));
-	}
+	run('pwconv') if (changes($initial));
     }
 }
 
@@ -394,20 +383,9 @@ sub AddGroup($;$) {
 	# Group exists - use current settings for unspecified fields
 	foreach my $key (keys(%old)) {
 	    if ($key eq "MEMBERS") {
-		if ($is_win && IsLocalSid($old{PASSWD})) {
-		    # Group is mapped to a local windows account, get
-		    # members from windows group.
-		    #
-		    # !!! should i lookup win group by sid (in PASSWD
-		    # field)?
-		    # The name may not match .. but lookup up groups by
-		    # SID appears very messy?
-		    $old{MEMBERS} = join(",", WinGetMembers($name));
-		} else {
 		    # Make member list comma separated - no white space
 		    # !! is such white space even allowed in group files?
 		    $old{MEMBERS} =~ s/[,\s]+/,/g;
-		}
 	    }
 	    $o->{$key} = $old{$key} unless defined $o->{$key};
 	}
@@ -479,13 +457,6 @@ sub AddGroup($;$) {
 	$o->{MEMBERS} = join(',', @newmembers);
     }
 
-    if ($is_win && IsLocalSid($o->{PASSWD})) {
-	# The group is mapped to a local windows group - update the members
-	# in the windows group, not in the /etc/group file.
-	WinSetMembers($name, split(',', $o->{MEMBERS}));
-	$o->{MEMBERS} = '';
-    }
-
     my $line = join(':', $name, $o->{PASSWD}, $o->{GID}, $o->{MEMBERS});
     setline("/etc/group", "^$name:", $line);
 }
@@ -504,23 +475,6 @@ sub DeleteGroup($) {
 
 sub configure {
     my ($o) = get_options({}, @_);
-
-    if ($os_class eq 'cygwin') {
-	# Under cygwin - check root account entry.
-
-	my ($junk, $junk, $admin_uid, $admin_gid, $junk, $junk, $junk,
-		$admin_home, $admin_shell) = getpwnam("Administrator");
-	if (!defined $admin_uid) {
-	    die "can't find Administrator in /etc/passwd\n";
-	}
-
-	adduser(-uid=>$admin_uid, -gid=>$admin_gid,
-		-home=>$admin_home,
-		-shell=>$admin_shell,
-		-dupid=>1,
-		'root',
-		);
-    }
 
     SetDefinedAccounts({});
 }
@@ -650,82 +604,3 @@ sub makepass {
     die "can't create decent password in $tries attempts\n";
 }
 string_op('makepass');
-
-#---------
-# Private functions
-
-# Determine local machins SID by using cygwin's mkpasswd to get the local
-# administrator SID.
-# !!! will have trouble if folk decied to rename there local administrator
-# account
-
-my $local_machine_sid;
-if ($is_win) {
-    my $admin_pwd = read_command("mkpasswd -l -u administrator");
-    my ($x, $x, $x, $x, $gecos) = split(":", $admin_pwd);
-    my @gecos_parts = split(",", $gecos);
-    my $sid = $gecos_parts[-1];
-    $sid =~ /^(.*)-500$/ or die "cant find SID in $admin_pwd";
-    $local_machine_sid = $1;
-    debug("local machine SID is $local_machine_sid");
-}
-
-# Return true is SID (in string format) corresponds to a local account
-# (either built-in or in local machines SID).
-sub IsLocalSid($) {
-    my ($sid) = @_;
-    return 0 unless $sid =~ /^S-1-5-/;
-    return 1 unless $sid =~ /^S-1-5-21-(.*)-\d+$/;
-    return $sid =~ /^$local_machine_sid-/;
-}
-
-sub WinGetMembers($) {
-    my ($group) = @_;
-
-    my @members;
-    Win32::NetAdmin::LocalGroupGetMembersWithDomain('', $group, \@members)
-	    or die "can't get members of $group: $^E\n";
-    my @members2 = ();
-    foreach my $member (@members) {
-	my ($dom, $user) = split(/\\/, $member, 2);
-	my ($udom, $usid, $utype);
-	Win32::LookupAccountName('', $user, $udom, $usid, $utype);
-	if ($dom eq $udom) {
-	    push(@members2, $user);
-	} else {
-	    push(@members2, $member);
-	}
-	push(@members2, $member);
-    }
-    return @members2;
-}
-
-sub WinSetMembers($@) {
-    my ($group, @members) = @_;
-
-    my @old = WinGetMembers($group);
-    my %flag = ();
-    foreach my $member (@old) {
-	$flags{$member} = 1;
-    }
-
-    foreach my $member (@members) {
-	if (!$flags{$member}) {
-	    markchange("adding $member to $group group");
-	    if (updating()) {
-		Win32::NetAdmin::LocalGroupAddUsers('', $group, $member);
-	    }
-	}
-	$flags{$member} = 2;
-    }
-
-    foreach my $member (@old) {
-	if ($flags{$member} != 2) {
-	    markchange("removing $member from $group group");
-	    if (updating()) {
-		Win32::NetAdmin::LocalGroupDeleteUsers('', $group, $member);
-	    }
-	}
-    }
-}
-
