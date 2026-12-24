@@ -92,9 +92,9 @@ See `ROADMAP.md` for full details and tradeoffs.
   `fedora` on Fedora (and can return `redhat`), but `package/cf.pl`
   only maps rhel/debian/darwin — so `cf package:*` dies with
   "no package system for fedora" on this machine. Verified
-  functionally (test 222 asserts exactly this death). Proposed as
-  ROADMAP item M6; not fixed (module behavior change, needs principal
-  approval).
+  functionally (test 222 asserts exactly this death). **Accepted by
+  principal as ROADMAP item M6 on 2026-12-24; implementation deferred
+  to a future unit (not started).**
 - **Pre-existing test noise:** `test-cf` emits one
   `:warn:no definitions found for host: <host>` line on first module
   load (`LoadHostVars` finds no `PERHOST/<host>.ini` in the test

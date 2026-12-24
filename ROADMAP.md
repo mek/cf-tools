@@ -68,10 +68,11 @@ and are explicitly marked.
   `LoadPerlMod`, `CallModule`)
 - [x] **M4:** Add functional tests for `getos` (OS detection, version parsing)
 - [x] **M5:** Add functional tests for `package` dispatcher
-- [ ] **M6 (proposed):** Map `fedora`/`redhat` in `package/cf.pl` — getos
-  detects these names but the dispatcher only handles rhel/debian/darwin,
-  so `cf package:*` dies on Fedora (found by the M5 functional test).
-  Module behavior change — needs principal approval.
+- [ ] **M6 (accepted 2026-12-24, deferred):** Map `fedora`/`redhat` in
+  `package/cf.pl` — getos detects these names but the dispatcher only
+  handles rhel/debian/darwin, so `cf package:*` dies on Fedora (found by
+  the M5 functional test). **Accepted by principal; implementation
+  deferred to a future unit** (not started).
 
 ### Code quality — hygiene
 
