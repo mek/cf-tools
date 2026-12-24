@@ -8,131 +8,116 @@ Last updated: 2026-12-24
 
 ### Declaration (Intent & Authorization)
 
-**Objective:** M1 (Windows dead code removal from `account/cf.pl`),
-M2 (aidemgr shell background fix in `yumpkg/cf.pl`), M3 (functional
-tests for the module loader), M4+M5 (functional tests for `getos`
-and the `package` dispatcher), plus a record correction for M1 and
-repo hygiene (STATUS SHA references, AGENTS.md no-trailer rule).
-**Authorization:** principal selected M1, M2, M3, then M4+M5 from the
-roadmap review; BOOTSTRAP.md grants full local mutation and local
-commits inside the fork. Binding decision #2 (POSIX only) covers M1.
+**Objective (session):** M1 (Windows dead code removal from
+`account/cf.pl`), M2 (aidemgr shell background fix), M3 (module loader
+functional tests), M4+M5 (getos + package dispatcher tests), C1 (last
+`perl -wc` warning), plus a record correction for M1, removal of
+co-author trailers from session commits (principal request, now
+codified in AGENTS.md), and acceptance of M6 (deferred).
+**Authorization:** principal selected each unit from the roadmap
+review; BOOTSTRAP.md grants full local mutation and local commits
+inside the fork. All commits local to `dev`; nothing pushed.
 
 ### Assertive (Verified State)
 
-Session commits on `dev` (oldest first): `13c9f97` (M1), `a0554ee`
-(M1 record correction), `6528253` (M2), `abc1348` (STATUS SHA
-references), `30b716f` (AGENTS.md no-co-author-trailer rule),
-`fe0aac3` (M3), plus this unit's M4+M5 commit. The first three were
-reworded to remove co-author trailers (principal request); their SHAs
-are post-rewrite, with trees verified byte-identical to the
-pre-rewrite commits (old SHAs preserved on branch
+**10 session commits on `dev`** (oldest first): `13c9f97` (M1),
+`a0554ee` (M1 record correction), `6528253` (M2), `abc1348` (STATUS
+SHA references), `30b716f` (AGENTS.md no-co-author-trailer rule),
+`fe0aac3` (M3), `5944935` (M4+M5), `8a7026b` (M6 accepted, deferred),
+`e046725` (C1), plus this handoff commit — 23 commits ahead of
+`892c65c` (origin/master). The first three were reworded to remove
+co-author trailers (principal request); trees verified byte-identical
+to the pre-rewrite commits (old SHAs on branch
 `backup/pre-trailer-removal`).
 
-**M1:** `account/cf.pl` 731 → 606 lines; zero Windows references
-remain. **Record correction (`a0554ee`):** the M1 commit initially
-claimed the removed `%flag`/`%flags` bug broke module loading on all
-platforms — wrong for the engine context: `LoadPerlMod`'s string eval
-inherits Cf's file-scoped `%flags` lexical (`cf/bin/cf:135`), so the
-fragment compiled and aliased the engine's modal flags hash. Details
-in the M1 unit record below and ROADMAP engine issue C.
-
-**M2:** `yumpkg/cf.pl` aidemgr backgrounding no longer uses the shell.
-`run('-sloppy_daemon', "aidemgr --nocheck reinit &")` (single-string
-exec routed through `/bin/sh`) replaced with direct `fork` + list-form
-`exec('aidemgr', '--nocheck', 'reinit')`; child disconnects stdio to
-`/dev/null`; parent deliberately does not wait; change logging
-preserved via `markchange`. No engine change.
-
-| Check | Before session | After M4+M5 |
+| Metric | Session start | Now |
 |---|---|---|
-| `perl -c cf/bin/cf` | syntax OK | syntax OK |
-| `perl -wc cf/bin/cf` warnings | 1 (copy redefinition) | 1 (unchanged) |
-| `cd cf/bin && perl -I. test-cf` | 163 ok, 0 failures | **231 ok, 0 failures** |
-| `cd cf/bin && sh test-rel` | 30 passed, 0 failed | 30 passed, 0 failed |
-| account fragment compile-only | 4 strict errors | syntax OK |
-| yumpkg fragment compile-only | n/a | syntax OK |
+| Perl tests | 163 | **234** (0 failures) |
+| Rel tests | 30 | **30** (0 failures) |
+| `perl -wc` warnings | 1 | **0** |
+| Windows refs in account/cf.pl | ~26 | **0** |
+| Shell in yumpkg aidemgr call | yes | **no** (direct fork/exec) |
 
-68 new tests this session (14 M1 + 5 M2 + 26 M3 + 23 M4+M5), plan
-163 → 231. Module validation is compile-only + source inspection +
-loader/getos/dispatcher functional tests on test-created scratch
-modules and platform ground truth; no prohibited module was executed
-(AGENTS.md prohibition).
+71 new tests this session (14 M1 + 5 M2 + 26 M3 + 23 M4+M5 + 3 C1),
+plan 163 → 234.
+
+**Key findings recorded:**
+- M1 record correction (`a0554ee`): the removed `%flag`/`%flags` bug
+  aliased the engine's modal flags lexical (ROADMAP engine issue C) —
+  it did NOT break module loading as initially claimed.
+- M5 found the package dispatcher gap: getos detects `fedora` but
+  `package/cf.pl` maps only rhel/debian/darwin — accepted as M6
+  (implementation deferred).
 
 **Validation commands (all pass):**
 ```sh
 perl -c cf/bin/cf
-perl -wc cf/bin/cf 2>&1                  # 1 warning (intentional)
-printf 'use strict;\nour ($this_vars, $this_dir, $this_svc);\n' > /tmp/prelude.pl
-cat /tmp/prelude.pl cf/lib/cf/account/cf.pl > /tmp/acct_check.pl && perl -c /tmp/acct_check.pl
-cat /tmp/prelude.pl cf/lib/cf/yumpkg/cf.pl  > /tmp/yum_check.pl  && perl -c /tmp/yum_check.pl
-cd cf/bin && perl -I. test-cf            # 231 ok, 0 failures
+perl -wc cf/bin/cf 2>&1                  # 0 warnings
+cd cf/bin && perl -I. test-cf            # 234 ok, 0 failures
 cd cf/bin && sh test-rel                 # 30 passed, 0 failed
 ```
+(Fragment compile-only checks for account/yumpkg also pass; commands
+in the per-unit records below.)
 
 ### Directive (Next Bounded Step)
 
-**Recommended next unit:** C1 — resolve the last `perl -wc` warning
-(the intentional `copy` redefinition); small and independent.
+**Recommended next unit:** M6 implementation (accepted by principal,
+deferred): map `fedora`/`redhat` in `package/cf.pl` so `cf package:*`
+works on Fedora. First acceptance test: update the M5 adaptive test's
+supported-OS set to include fedora, then on this machine
+`GetModule("package")` loads and returns a ModuleWrap (the M5 test
+currently asserts the death — test 222 — and must be updated with
+justification when M6 lands).
 **Alternatives:** C2 (`get_uname` deprecation), C3 (CI), C4 (`!!!`
-comment review), or deciding proposed M6 (fedora/redhat package
-dispatch mapping).
+comment review).
 
 **Awaiting principal decisions (do NOT implement without sign-off):**
 - E1: `%file_info` cache never cleared (affects aptpkg/yumpkg)
 - E2: `read_command` invokes shell (injection class)
-- Engine issue C (new this session): `LoadPerlMod` string eval inherits
-  engine file lexicals — fragments can silently alias engine state
+- Engine issue C: `LoadPerlMod` string eval inherits engine file
+  lexicals — fragments can silently alias engine state
 - D1-D7: PERHOST path, package:configure, $Id$, license, name, BSD, upstream
 
 See `ROADMAP.md` for full details and tradeoffs.
 
 ### Expressive (Risks & Drift)
 
-- **Package dispatcher gap (found by M5):** `getos("name")` returns
-  `fedora` on Fedora (and can return `redhat`), but `package/cf.pl`
-  only maps rhel/debian/darwin — so `cf package:*` dies with
-  "no package system for fedora" on this machine. Verified
-  functionally (test 222 asserts exactly this death). **Accepted by
-  principal as ROADMAP item M6 on 2026-12-24; implementation deferred
-  to a future unit (not started).**
-- **Pre-existing test noise:** `test-cf` emits one
-  `:warn:no definitions found for host: <host>` line on first module
-  load (`LoadHostVars` finds no `PERHOST/<host>.ini` in the test
-  environment). Observed during M3; verified present in pre-M3 runs —
-  not introduced by M3.
+- **M6 accepted but not implemented:** `cf package:*` still dies on
+  Fedora until M6 lands (test 222 asserts the current death).
+- **Pre-existing test noise:** one `:warn:no definitions found for
+  host: <host>` line on first module load (LoadHostVars finds no
+  PERHOST file in the test env). Pre-existing, not introduced this
+  session.
 - **`run()`'s `-sloppy_daemon` option is now unused** (its only caller
-  was the M2 line). Engine cleanup proposed, not done (engine change).
-- **Remaining shell usage in `yumpkg`** (out of M2 scope, proposed
-  follow-ups): backticks `` `rpm -qa > /var/lib/yumpkg/pkgs.$now` ``
-  and `` `aidemgr check > /dev/null 2>&1` ``, plus `read_command`
-  calls relying on shell redirects (engine issue E2).
-- **`my $host = get_host();`** at `account/cf.pl:15` is unused —
-  proposed trivial cleanup, not done.
-- **`account`/`yumpkg` modules never executed** — runtime behavior on a
-  live system is untested (AGENTS.md prohibits running them).
-- **`BOOTSTRAP.md`** is still untracked. Principal may want to commit
-  it as historical record or delete it.
-- A baseline worktree exists at `/tmp/cf-baseline` (detached HEAD~1,
-  used for the M1 record investigation). Its removal was blocked by
-  the tool approver; principal may want to run
-  `git worktree remove /tmp/cf-baseline --force`.
-- The pre-rewrite commit SHAs are preserved on branch
-  `backup/pre-trailer-removal`; delete with
-  `git branch -D backup/pre-trailer-removal` when no longer needed.
-- **No CI** — tests must be run manually.
+  was the M2 line). Engine cleanup proposed, not done.
+- **Remaining shell usage in `yumpkg`:** backticks with redirects and
+  `read_command` calls relying on shell (engine issue E2).
+- **`my $host = get_host();`** at `account/cf.pl:15` unused — proposed
+  trivial cleanup, not done.
+- **`account`/`yumpkg` modules never executed** — runtime behavior
+  untested on live systems (AGENTS.md prohibition).
+- **Housekeeping for principal:** `BOOTSTRAP.md` untracked (commit as
+  history or delete); `/tmp/cf-baseline` worktree to remove
+  (`git worktree remove /tmp/cf-baseline --force`); delete
+  `backup/pre-trailer-removal` branch when satisfied
+  (`git branch -D backup/pre-trailer-removal`).
+- **No CI** — tests run manually.
 
 ### Commissive (Durable Obligations)
 
-**Completed:** ROADMAP.md, CHANGELOG.md, STATUS.md, AGENTS.md, and
-`cf/bin/test-cf` updated for M1, the M1 record correction, M2, the
-trailer-removal rewrite, M3, and M4+M5.
+**Completed:** all documentation current — ROADMAP.md (M1-M5 and C1
+checked off; M6 accepted/deferred; engine issues A/B/C recorded),
+CHANGELOG.md, STATUS.md (this handoff + per-unit records), AGENTS.md
+(no-co-author-trailer rule), `cf/bin/test-cf` (234 tests).
 
-**Outstanding:** None from completed work. Future items are `proposed`
-in ROADMAP.md, not committed obligations.
+**Outstanding:** none from completed work. M6 is accepted but
+intentionally not started (principal deferral). Future items are
+`proposed` in ROADMAP.md, not committed obligations.
 
 **Suggested next prompt:**
-"Continue from STATUS.md handoff. Start with C1: resolve the copy
-redefinition warning in cf/bin/cf. Run tests before and after."
+"Continue from STATUS.md handoff. Start with M6: map fedora/redhat in
+package/cf.pl (accepted, deferred). Update the M5 adaptive test for
+the newly-supported OS. Run tests before and after."
 
 ---
 
