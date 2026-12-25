@@ -1,140 +1,363 @@
 # Writing Modules
 
-**Status: SKELETON — many sections are TODO.**
-
-This document describes how to write configuration modules for `cf`. It is
-incomplete. Sections marked TODO need to be written from code analysis or
-from a working example.
+How to write configuration modules for `cf`. The examples have been run. For the
+configuration files that modules read, see `docs/config-format.md`.
 
 ## Module styles
 
-`cf` supports three module styles, checked in this order by `GetModule()`:
+A module is a directory in one of the `CF_PATH` directories, named after the
+module. `GetModule()` looks for these files, in this order:
 
-1. **`cf.pl`** (new style, preferred) — Perl fragment receiving `$this_vars`.
-   All modules in this repository use this style.
-2. **`configure.pl`** (old style, deprecated) — Perl fragment with variables
-   interpolated into source. The loading mechanism is retained for backward
-   compatibility but no modules use it. Do not write new modules in this style.
-3. **`configure`** (script style) — External executable invoked per method
+1. **`cf.pl`** (preferred) — Perl code. All modules in this repository use it.
+2. **`configure.pl`** (deprecated) — Perl code with settings pasted into the
+   source. Kept for old external modules; do not use it for new ones.
+3. **`configure`** (script style) — any executable, run once per operation.
 
-## New-style modules (`cf.pl`)
+The first `CF_PATH` directory that has the module wins.
 
-### The module fragment
+## A complete example
 
-A `cf.pl` file is a Perl fragment, not a standalone script. It is `eval`'d
-into a generated package `Cf::Module::<name>` with these variables in scope:
+`motd/cf.pl` keeps a message file up to date:
 
 ```perl
-my $this_svc;   # Cf::ModuleWrap object wrapping this module
-my $this_dir;   # Absolute path to the module's directory
-my $this_vars;  # Hashref of configuration variables for this module
-```
-
-The fragment has access to all functions exported by the `Cf` package:
-`file`, `copy`, `directory`, `makelink`, `tidy`, `run`, `setline`,
-`writefile`, `geturl`, `deletelines`, `disable`, `touch`, `changes`,
-`updating`, `get_options`, `parse_string`, `parse_int`, `parse_bool`,
-`parse_enum`, `parse_mode`, `getos`, `get_uname`, `get_module`, and others.
-
-### Example skeleton
-
-```perl
-# cf.pl — new-style module
-use strict;
-
-my $setting = $this_vars->{setting} // "default";
+# Example module: keep a message file up to date.
+my $path = $this_vars->{path} // "/etc/motd";
+my $text = $this_vars->{text} // "";
+my $mode = $this_vars->{mode} // "644";
 
 sub configure {
     my ($o) = get_options({}, @_);
-    # ... configuration logic ...
+    writefile(-mode => $mode, $path, $text);
 }
 
-sub my_operation {
-    my ($o, @args) = get_options({}, @_);
-    # ... operation logic ...
-    return 1;
+my %show_opts = (
+    UPPER => '',                  # flag: -upper
+    U => 'UPPER',                 # alias: -u
+    PREFIX => \&parse_string,     # takes a value: -prefix TEXT
+    LOWER => '!UPPER',            # opposite: -lower turns UPPER off
+);
+sub show {
+    my ($o, @args) = get_options(\%show_opts, @_);
+    my $out = read_file($path);
+    $out = uc($out) if $o->{UPPER};
+    return ($o->{PREFIX} // "") . $out . "\n";
 }
-boolean_op('my_operation');
+string_op('show', 'print the message');
+
+sub is_current {
+    my ($o) = get_options({}, @_);
+    return -f $path && read_file($path) eq $text;
+}
+boolean_op('is_current', 'check the message');
 ```
+
+With settings in `PERHOST/<host>.ini`:
+
+```
+[motd]
+text=Welcome to myhost
+```
+
+Use it with:
+
+```sh
+cf -n -I require motd           # dry run, show what would change
+cf -I require motd              # configure
+cf motd:show -upper             # call an operation
+cf motd:is_current && echo ok   # boolean result as exit status
+cf helpmodcommands motd         # list operations
+```
+
+## The module fragment
+
+`cf.pl` is evaluated inside a package `Cf::Module::<name>`, with `use strict` in
+effect and these variables available:
+
+| Variable | Contents |
+|---|---|
+| `$this_vars` | Reference to a hash of this module's settings |
+| `$this_dir` | Absolute path of the module's directory |
+| `$this_svc` | Object for this module; `$this_svc->require()` configures it first |
+
+All functions listed under "Helper functions" are imported. Things to know:
+
+- Code outside any function runs whenever the module is loaded, even for
+  `helpmodcommands` or a dry run. Only read settings there.
+- Always declare variables with `my`. A misspelled name that matches one of the
+  engine's own variables is not reported (engine issue C in `ROADMAP.md`).
+- The module name becomes part of a package name and a section name, so use only
+  letters, digits and underscores.
 
 ### Registering operations
 
-Operations are registered with result type declarations:
+Any function can be called as `cf <module>:<function>`. Registering it says what
+happens to its result, and gives it a description for `helpmodcommands`:
+
+| Declaration | On the command line |
+|---|---|
+| `string_op('name', 'brief')` | Result is printed, with no newline added |
+| `boolean_op('name', 'brief')` | Exit status 0 if true, 1 if false |
+| `null_op('name', 'brief')`, or none | Result is ignored |
+
+To report failure, `die` with a message ending in a newline.
+
+## Options: get_options
 
 ```perl
-null_op('op_name', 'brief description');     # No return value
-string_op('op_name', 'brief description');   # Returns a string
-boolean_op('op_name', 'brief description');  # Returns boolean (exit code)
+my ($o, @args) = get_options(\%table, @_);
 ```
 
-### TODO: get_options in detail
+This removes options from the front of the arguments and returns a hash reference
+followed by the rest. Pass `{}` if there are no options; this still rejects
+unknown ones. Each key of the table is an option name in upper case, with
+underscores. Its value says how to handle it:
 
-TODO: Document the option parsing system (`%parse_opt`, aliases, inversions,
-boolean flags, `NO_` prefix, `_IS` suffix).
+| Table value | Meaning |
+|---|---|
+| `''` | Flag. Sets the option to 1 |
+| `\&parse_string` | Takes a value, passed through the function |
+| `'OTHER'` | Another name for `OTHER` |
+| `'!OTHER'` | Sets the flag `OTHER` to 0 |
+| `'OTHER=VALUE'` | Sets `OTHER` to `VALUE` |
 
-### TODO: The configure lifecycle
+Value functions are `parse_string`, `parse_int`, `parse_float`, `parse_bool` or
+your own. Your own gets the value and the hash of options so far. If it returns
+`undef` nothing is stored, so it can store the result itself.
 
-TODO: Document when `configure` is called, how `require()` works, the
-`configured/` session flags, and the locking behavior (`lockop`).
+On the calling side:
 
-## Old-style modules (`configure.pl`) — DEPRECATED
+- Case and the number of leading dashes don't matter, and `-` equals `_`:
+  `-skip-missing` and `--SKIP_MISSING` are the same.
+- Values are given as `-prefix TEXT` or `-prefix=TEXT`.
+- Flags can be turned off with `-no-NAME`, or set with `-NAME-is yes|no`.
+  `-NAME=0` does **not** turn a flag off: the value is ignored.
+- Options end at the first argument without a dash, or at `--`. Put `--` before
+  arguments that may start with a dash.
+- An unknown option is an error.
 
-**Do not write new modules in this style.** The loading mechanism is retained
-for backward compatibility with external modules, but all modules in this
-repository have been ported to `cf.pl`.
+## The configure lifecycle
 
-### Variable interpolation (historical reference)
+`configure` is the operation that brings the host to the wanted state. It should
+only change what is not right yet, so that running it again changes nothing. The
+helper functions work that way.
 
-Old-style modules had config variables interpolated directly into the source
-by `LoadPerlMod()`:
+| Started by | Behavior |
+|---|---|
+| `cf require NAME`, `$module->require()` | Runs `configure` once per session, while holding the lock `NAME:require` |
+| `cf all` | Requires every module that has a section in the host's file. Carries on after a failure and reports the failed modules at the end |
+| `cf NAME:configure` | Always runs it, without the lock or recording the result |
+
+A session is one top-level `cf` command and everything it starts, linked by
+`CF_SESSION`. The result is recorded in `$CF_SESSION/configured/NAME`. If
+`configure` failed, requiring the module again in that session is an error.
+
+If a module needs another one, require it at the start of `configure`:
 
 ```perl
-$global_defs .= sprintf('my $%s = \'%s\';', $key, $vars{$key});
+get_module("account")->require();
 ```
 
-This had a quote-escaping defect: values containing single quotes would
-break the generated code. The `svc_*` prefix was used for module references:
+Any operation of another module can be called the same way:
+`get_module("package")->install("nginx")`.
+
+### Dry run
+
+With `-n`, operations still run, but the helpers only report what they would
+change. If you change something without them, check first:
 
 ```perl
-$global_defs .= sprintf('my $%s = Cf::GetModule(\'%s\');', $key, $vars{$key});
+if (updating()) {
+    # really make the change
+}
+markchange("rebuilt the index");
 ```
 
-New-style modules use `$this_vars->{key}` for config values and
-`get_module("name")` for module references, avoiding both issues.
+`read_command`, backticks and `system` always run their command, so only use them
+for commands that change nothing. Use `run` for commands that do.
+
+### Reacting to changes
+
+```perl
+my $before = changes();
+writefile("/etc/app.conf", $content);
+run("app", "reload") if changes($before);
+```
 
 ## Script-style modules (`configure`)
 
-### TODO: Script contract
+The script is run as `configure OPERATION ARG ...`. Exit status 0 means success.
+Its settings are loaded with `initshellmodule`:
 
-TODO: Document how script modules are invoked (`script method args...`),
-the `initshellmodule` helper, and the `init.sh` session environment.
+```sh
+#!/bin/sh
+eval `cf initshellmodule $0`
+case "$1" in
+configure) cf write /etc/greeting "$greeting from $cf_host" ;;
+*) echo "unknown operation: $1" >&2; exit 1 ;;
+esac
+```
 
-## Configuration variables
+- Each setting becomes a shell variable. `cf_host`, `cf_svcdir` (the module's
+  directory), `CF_SESSION` and `CF_UNAME` are set too.
+- Values are placed in single quotes without escaping. A value containing a
+  single quote breaks the script, or runs as shell code.
+- The script runs in a dry run too. `cf` commands inside it inherit the dry run,
+  but guard anything else with `if cf updating; then ... fi`.
+- The directory of the running `cf` is put first in `PATH`.
+- Results can't be registered, and `helpmodcommands` does not work.
 
-Modules receive configuration from two sources, merged with host-specific
-values taking precedence:
+## Old-style modules (`configure.pl`) — deprecated
 
-1. `$this_dir/site.ini` — module-specific site variables (simple `key=value`)
-2. `PERHOST/<host>.ini` `[module]` section — per-host overrides
+These get settings as Perl variables pasted into their source
+(`my $key = 'value';`), so a value containing a single quote breaks them. Settings
+named `svc_*` become module objects. To port one to `cf.pl`, use
+`$this_vars->{key}` for settings and `get_module("name")` for modules.
 
-See `docs/config-format.md` for the full format.
+## Helper functions
 
-### TODO: What a module may assume about scope
+Functions that change things obey dry run and report each change. `[OPTS]` marks
+the ones that take the common options below.
 
-TODO: Document what modules can assume about system vs user scope, root vs
-non-root, and privilege escalation. (This is a planned future direction —
-see `ROADMAP.md`.)
+### Files
 
-## Available helper functions
+| Function | Purpose |
+|---|---|
+| `file([OPTS], PATH ...)` | Create an empty file if missing, and set attributes |
+| `touch([OPTS], PATH ...)` | Set the modification time to now, creating the file if needed |
+| `fix([OPTS], PATH ...)` | Set attributes of existing files |
+| `directory([OPTS], PATH ...)` | Create directories, and set attributes. Follows links |
+| `makelink([OPTS], TARGET, LINK)` | Create a symbolic link |
+| `copy([OPTS], SRC, DEST)` | Copy a file, or a tree with `-recurse` |
+| `rcopy([OPTS], URL, DEST)` | Copy from a URL that has a table of contents |
+| `toc([OPTS], DIR)` | Write a table of contents, for use by `rcopy` |
+| `tidy([OPTS], PATH ...)` | Remove files, and directories with `-rmdir` |
+| `disable([OPTS], PATH)` | Remove, or rotate with `-rotate N` |
+| `geturl([OPTS], URL [, DEST])` | Download to a file, or return the contents |
+| `gettemp([OPTS], DEST)` | Path for preparing a new version of `DEST` |
+| `movetemp([OPTS], TEMP)` | Move that file into place |
 
-### TODO: Complete function reference
+### File contents
 
-TODO: Document all exported `Cf` functions available to modules, organized
-by category (file operations, process control, logging, introspection).
+| Function | Purpose |
+|---|---|
+| `writefile([OPTS], PATH, TEXT)` | Replace the contents. A newline is added |
+| `setline([OPTS], PATH, PATTERN, LINE)` | Replace the line matching the pattern, or add it. More than one match is an error |
+| `deletelines([OPTS], PATH, PATTERN)` | Delete all matching lines |
+| `str_setline(TEXT, PATTERN, LINE, NAME)` | As `setline`, on a string. `NAME` is for messages |
+| `str_deletelines(TEXT, PATTERN, NAME)` | As `deletelines`, on a string |
+| `read_file(PATH)` | Contents without the final newline |
+| `read_dir(PATH)` | Names in a directory |
+| `load_vars(PATH)` | List of keys and values from a `key=value` file |
+
+Patterns are Perl regular expressions. Quote text that comes from settings with
+`\Q...\E`, or `.` in a name will match any character.
+
+`writefile`, `setline` and `deletelines` keep the mode of an existing file, and its
+owner and group where permitted, unless options say otherwise.
+
+### Commands
+
+| Function | Purpose |
+|---|---|
+| `run([OPTS], COMMAND, ARG ...)` | Run a command that changes something. Fails if it does. Skipped in a dry run |
+| `read_command(COMMAND, ARG ...)` | Return the output of a command. Always runs |
+
+`run` with separate arguments does not use a shell; with a single string it may.
+`read_command` always joins its arguments and uses a shell, so never pass it
+text you don't control.
+
+Options of `run`: `-user NAME` (error if `cf` can't switch to that user),
+`-chdir DIR`, `-timeout SECONDS`, `-preview` (run even in a dry run) and
+`-sloppy-daemon` (disconnect input and output).
+
+### System information
+
+| Function | Purpose |
+|---|---|
+| `getos([PART])` | `name`, `version`, `class`, `cpu`, `os`, `all` or `platform` |
+| `get_host()` | Name used to find this host's configuration |
+| `get_hostname()` | Real host name |
+| `get_uname()` | Output of `uname`. Prefer `getos` |
+| `getmount(PATH)` | Mount point of a path |
+| `fileinfo([OPTS], PATH)` | Object with `type` (`FILE`, `DIR`, `LINK`, `SPECIAL` or `NONE`), `size`, `mtime`, `perm`, `uid`, `gid` and others. `->exist` is true unless the type is `NONE` |
+| `glob2pat(GLOB)` | Convert a glob to a regular expression |
+
+### Changes and messages
+
+| Function | Purpose |
+|---|---|
+| `updating()` | True unless this is a dry run |
+| `changes([COUNT])` | Number of changes so far, or since `COUNT` |
+| `markchange(TEXT)` | Report a change made without the helpers |
+| `inform(TEXT)`, `warning(TEXT)`, `error(TEXT)`, `debug(TEXT)` | Messages. `inform` needs `-I` and `debug` needs `-d` to be shown. `error` does not stop the module |
+| `showlog()` | Print the log file |
+
+### Modules and options
+
+| Function | Purpose |
+|---|---|
+| `get_module(NAME)` | Object for another module |
+| `call_module(NAME, OPERATION, ARG ...)` | Call an operation of another module |
+| `requiremodule(NAME ...)` | Configure modules if not done in this session |
+| `get_options(TABLE, ARG ...)` | Parse options, see above |
+| `parse_string`, `parse_int`, `parse_float`, `parse_bool`, `parse_enum` | Convert option values. `parse_enum(VALUE, CHOICE ...)` must be wrapped in a function |
+| `null_op`, `string_op`, `boolean_op` | Register operations, see above |
+
+These are also imported but meant for the command line: `helpcommands`,
+`helpmodcommands`, `helpmodules`, `initshellmodule`, `purge`, `testmod` and
+`parse_args`.
+
+### Common options
+
+| Option | Purpose |
+|---|---|
+| `-user`, `-group`, `-mode` | Attributes to set. Symbolic modes such as `g+w` need `File::chmod` |
+| `-dirmode` | Mode for directories, if different |
+| `-recurse N` | Levels to descend. The default is not to |
+| `-follow`, `-nofollow` | Follow a symbolic link, or not |
+| `-include GLOB`, `-exclude GLOB` | Choose files. The first match wins; everything else is included, except in `tidy` with any of these options. A glob containing `/` is matched against the whole path. `%` matches across `/` |
+| `-skipmissing` | Ignore missing files |
+| `-changetype` | Allow replacing a file by a directory, link and so on |
+| `-purge` | Remove files that are not in the source (`copy`, `rcopy`) |
+| `-copytype TYPE` | How to compare: `mtime` (default), `cksum`, `md5`, `binary`; or `hardlink`, `softlink` instead of copying |
+| `-verify TYPE` | Check the copy: `none` (default), `cksum`, `md5`, `binary` |
+| `-newtime` | Don't keep the source's modification time |
+| `-backup TYPE` | `original` (default, first version only), `last`, `all`, `none` |
+| `-backupdir DIR` | Where to keep backups |
+| `-age DAYS`, `-mtime DAYS`, `-ctime DAYS` | For `tidy`: only files at least this old. `-age` uses the access time |
+| `-rmdir`, `-rotate N`, `-prepend BOOL`, `-field cksum\|md5` | For `tidy`, `disable`, `setline` and `toc` |
+
+Unknown options are errors, but an option that a function doesn't use is silently
+ignored.
+
+## System or user scope
+
+`cf` has no explicit notion of scope yet (Stream 1 in `ROADMAP.md`). Run as root,
+it keeps state in `/var/lib/cf`; otherwise in `~/.cf`. A module can't rely on
+having root, and there is no built-in way to gain it. Setting an owner, or
+`run -user` for another user, fails without it.
 
 ## Testing modules
 
-### TODO: Module testing strategy
+Try a module against scratch directories first, starting with a dry run:
 
-TODO: Document how to test modules. Currently `test-cf` has zero module
-coverage. A test strategy needs to be defined.
+```sh
+SCRATCH=$(mktemp -d)
+mkdir -p "$SCRATCH/inputs/PERHOST"
+cp -r mymodule "$SCRATCH/inputs/"
+printf '[mymodule]\nkey=value\n' > "$SCRATCH/inputs/PERHOST/testhost.ini"
+export CF_VARDIR="$SCRATCH/var" CF_PATH="$SCRATCH/inputs" CF_HOST=testhost
+cf -n -I require mymodule
+```
+
+This only redirects `cf`'s own state and configuration. Paths inside the module are
+still real, so make them settings and point those at the scratch directory.
+
+Things to check: a dry run changes nothing, a second run reports no changes, and
+missing settings have safe defaults.
+
+For tests in `cf/bin/test-cf`, load the module with `Cf::GetModule("name")` and
+call its operations. The `account`, `aptpkg`, `yumpkg` and `sysvinit` modules must
+not be executed (see `AGENTS.md`), and `brew` operations install software; test
+those by loading or compiling them, inspecting their source, or extracting single
+functions.

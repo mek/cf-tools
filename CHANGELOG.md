@@ -20,6 +20,10 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 
 ### Changed
 
+- Documentation brought in line with the code. `docs/writing-modules.md` is now a
+  complete guide. Added `CF_HOST`, the `cf-flags` file and all state files.
+  Corrected: only a module's own `site.ini` is read, and `--include` and
+  `--exclude` take globs, not regular expressions.
 - **Only listed commands are accepted** (`cf/bin/cf`). **Breaking:** `cf` used
   to run any lower case function in its package, including ones imported from
   Perl such as `rmtree`, `mkpath` and `find`. Those ignore dry run, so

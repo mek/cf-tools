@@ -4379,7 +4379,7 @@ __END__
 
 =head1 NAME
 
-sample - Using cf
+cf - convergent configuration tool
 
 =head1 SYNOPSIS
 
@@ -4465,7 +4465,7 @@ cf [I<options>] I<cf-command> [I<comand-options>] [I<arg> ..]
     --purge
     --delete
     -d
-    Remove target files with corresponding source files.
+    Remove target files without corresponding source files.
 
     --recurse depth
     -r depth
@@ -4493,11 +4493,14 @@ cf [I<options>] I<cf-command> [I<comand-options>] [I<arg> ..]
 
     --ctime days
 
-    --include regex
-    -i regex
+    --include glob
+    -i glob
+    Include files matching the pattern. The first matching --include or --exclude
+    decides. "%" matches like "*", but across directories.
 
-    --exclude regex
-    -e regex
+    --exclude glob
+    -e glob
+    Exclude files matching the pattern.
 
     --backup all|original|last|none
     --backupdir path

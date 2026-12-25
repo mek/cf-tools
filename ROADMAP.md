@@ -73,11 +73,17 @@ and are explicitly marked.
   `LoadPerlMod`, `CallModule`)
 - [x] **M4:** Add functional tests for `getos` (OS detection, version parsing)
 - [x] **M5:** Add functional tests for `package` dispatcher
-- [ ] **M6 (accepted 2026-12-24, deferred):** Map `fedora`/`redhat` in
-  `package/cf.pl` — getos detects these names but the dispatcher only
-  handles rhel/debian/darwin, so `cf package:*` dies on Fedora (found by
-  the M5 functional test). **Accepted by principal; implementation
-  deferred to a future unit** (not started).
+- [ ] **M6 (accepted 2026-12-24, deferred; needs rescoping):** Make
+  `cf package:*` work on Fedora. `package/cf.pl` only handles
+  rhel/debian/darwin, so it dies on the `fedora` and `redhat` names that
+  `getos` reports. Mapping them to `yumpkg` is not enough. Found on Fedora 44:
+  - `yumpkg` watches `/var/lib/rpm/Packages` to notice changes. That file does
+    not exist (the database is `rpmdb.sqlite`), so its list of installed
+    packages is read once and never refreshed.
+  - `yum` is `dnf5`, which rejects the `groupinstall`, `groupremove` and
+    `grouplist` commands that `yumpkg` uses. `yum group list` works.
+  - On other Red Hat derivatives, such as AlmaLinux and Rocky, `getos` reports
+    `redhat` with version `unknown` (from reading the code).
 
 ### Code quality — hygiene
 
@@ -149,10 +155,8 @@ describe the model that the scope change will alter. This should come
 **Status: partially complete.** The `brew` module and `package` dispatch for
 darwin are done. Remaining:
 
-**Proposal:** `getos` still treats macOS as the `else` branch. If single-user
-configuration on macOS is a primary use case, `getos` needs to recognize
-Darwin explicitly (currently `$osname = $class` = "darwin" works but version
-and CPU detection use generic `uname -rm`).
+`getos` recognizes Darwin and gets the version from `sw_vers` (Q3). None of the
+macOS support has been tested on macOS.
 
 Additional macOS module ideas:
 - `launchd` module (macOS equivalent of sysvinit)
@@ -163,22 +167,17 @@ Additional macOS module ideas:
 
 These affect `cf/bin/cf` and all modules. Flagged during brew module review.
 
-### A. `%file_info` cache never cleared
+### A. `%file_info` cache never cleared — withdrawn
 
-`GetFileInfo()` caches `Cf::FileInfo` objects in `%file_info` forever
-(`cf/bin/cf:1596`). Code using `fileinfo($path)->mtime` for change
-detection gets stale data after the first call. Affects `aptpkg` and
-`yumpkg` cache invalidation. The `brew` module works around this by using
-`lstat()` directly.
-
-*Proposed fix:* Clear `%file_info` in `PreSpawn()` or add a
-`ClearFileInfoCache()` API. Tradeoff: clearing the cache on every spawn
-adds stat() overhead; providing an API requires module authors to opt in.
+**Not a bug** (checked 2026-12-25). `GetFileInfo()` does not store what it looks
+up; only tables of contents and dry-run hard links are kept in `%file_info`. A
+changed modification time is seen at once. The `lstat()` in the `brew` module is
+harmless but not needed. Referred to as E1 in older `STATUS.md` entries.
 
 ### B. `read_command`/`ReadCommand` invokes shell
 
 `read_command(@args)` joins arguments and passes to `open(PIPE, "$cmd |")`
-(`cf/bin/cf:3290-3303`), invoking the shell. Same injection class as the
+(`ReadCommand` in `cf/bin/cf`), invoking the shell. Same injection class as the
 `run()` single-string issue.
 
 *Proposed fix:* Rewrite to use `open(PIPE, "-|")` with `exec(LIST)`,
@@ -189,7 +188,7 @@ existing callers that depend on shell features (pipes, redirects).
 
 `LoadPerlMod` evals module fragments as a string inside `cf/bin/cf`, so
 the eval inherits the engine's file-scoped lexicals (`my %flags` at
-`cf/bin/cf:135`, `$update`, etc.). A module fragment that uses an
+the top of `cf/bin/cf`, `$update`, etc.). A module fragment that uses an
 undeclared variable whose name collides with an engine lexical silently
 aliases engine state instead of failing strict compilation. Found during
 M1: the old `account/cf.pl` `WinSetMembers` used undeclared `%flags`,
@@ -201,6 +200,43 @@ path was unreachable, so no live system was affected.
 (e.g. wrap the eval so no engine lexicals are in scope, or pre-declare
 strict-checked globals). Tradeoff: engine-level change affecting all
 modules; requires principal approval.
+
+## Known issues (not yet fixed)
+
+Left over from the audit of 2026-12-25. Items marked † are from reading the code
+and have not been reproduced.
+
+**`cf/bin/cf`**
+- The function part of `cf MODULE:FUNCTION` is evaluated as Perl, so it can hold
+  code. Matters where users may run only certain `cf` commands.
+- `geturl` gives a file it replaces default permissions.† `copy` of a private file
+  has a readable temporary copy until its mode is set.†
+- The `_checksum` lock is kept until `cf` exits or starts a command, so a second
+  `cf` copying files fails if that takes longer than `LOCK_WAIT`.†
+- A cached checksum is trusted while the modification time is unchanged.†
+- With `BerkeleyDB`, two processes may be able to take the same lock.†
+- `CF_HOST` is saved and also used by later runs without it.
+- A section such as `[my-module]` is not recognized, and its settings end up in the
+  section before it.
+- `--log syslog:FACILITY` makes `cf` commands started by `cf` fail.
+- A failed `geturl` leaves a temporary file that blocks another try for 60 seconds.
+- `testmod NAME` ignores the name and tests nothing.
+- `helpmodules` never shows descriptions, even for modules with a `#BRIEF:` line.
+- `setline` on an empty file leaves a blank first line.
+- `run` reports a failed command as "Died at ..." without its exit status.
+- `--help` exits with status 1.
+
+**Modules**
+- `yumpkg` writes a package list in a dry run,† escapes `reltag` once more for each
+  file it writes, and its `aidemgr` child can carry on as a second `cf` if it
+  can't start.†
+- `sysvinit` names the runlevel 6 kill link with the start number.†
+- `aptpkg` probably misses packages that `dpkg` lists as `name:amd64`.†
+
+**`rel`**
+- `rel sync` misses an edit that keeps the size and falls in the same second as
+  the previous sync.
+- `rel clone` of an unknown name creates an empty release.
 
 ## Open decisions (require principal)
 
@@ -228,8 +264,8 @@ These are **not** resolved. Do not implement them without explicit sign-off.
    the support surface.
 
 6. **PERHOST path layout** — `LoadHostVars` reads `PERHOST/<host>.ini`
-   (`cf/bin/cf:703`) while generated `init.sh` expects
-   `PERHOST/<host>/host.ini` (`cf/bin/cf:3477`). These are different
+   (`LoadHostVars`) while generated `init.sh` expects
+   `PERHOST/<host>/host.ini` (`GetSession`). These are different
    layouts. Which is canonical? Tradeoff: changing `LoadHostVars` affects
    all existing config trees; changing `init.sh` affects script-style
    modules.

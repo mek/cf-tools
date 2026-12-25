@@ -2,21 +2,21 @@
 
 ## Overview
 
-`cf` is a single-file Perl program (`cf/bin/cf`, ~4,300 lines) containing
+`cf` is a single-file Perl program (`cf/bin/cf`) containing
 seven packages. It provides convergent file operations (create, copy, link,
 tidy, etc.) and a module system for higher-level configuration tasks.
 
 ## Packages in cf/bin/cf
 
-| Package | Line | Duty |
-|---|---|---|
-| `Cf` | ~72 | Core engine: file ops, option parsing, logging, locking, checksums, sessions, module loading, command dispatch. Exports ~55 functions. |
-| `Cf::Lock` | ~3,850 | Advisory locking via tied DBM file at `$vardir/locks`. Entries hold PID, time and process start identity, so that breaking an expired lock never kills a process that reused the PID. The file is only held while an entry is checked or changed, not while waiting. |
-| `Cf::FileInfo` | ~3,935 | File metadata struct (Class::Struct): dev, ino, mode, uid, gid, size, times, type, linkdest, checksums. |
-| `Cf::Module` | ~3,963 | Base module class. Provides `require()`, `configure()`, `lockop()`, `AUTOLOAD` for method dispatch. |
-| `Cf::ScriptModule` | ~4,037 | Module that invokes an external script for each method call. |
-| `Cf::ModuleWrap` | ~4,067 | Module that invokes package subroutines via `eval sprintf('%s::%s(@_);')`. |
-| `main` | ~4,112 | Entry point. Calls `Cf::Main()` when run as a script. Contains POD documentation. |
+| Package | Duty |
+|---|---|
+| `Cf` | Core engine: file ops, option parsing, logging, locking, checksums, sessions, module loading, command dispatch. Exports the functions listed in `docs/writing-modules.md`. |
+| `Cf::Lock` | Advisory locking via tied DBM file at `$vardir/locks`. Entries hold PID, time and process start identity, so that breaking an expired lock never kills a process that reused the PID. The file is only held while an entry is checked or changed, not while waiting. |
+| `Cf::FileInfo` | File metadata struct (Class::Struct): dev, ino, mode, uid, gid, size, times, type, linkdest, checksums. |
+| `Cf::Module` | Base module class. Provides `require()`, `configure()`, `lockop()`, `AUTOLOAD` for method dispatch. |
+| `Cf::ScriptModule` | Module that invokes an external script for each method call. |
+| `Cf::ModuleWrap` | Module that invokes package subroutines via `eval sprintf('%s::%s(@_);')`. |
+| `main` | Entry point. Calls `Cf::Main()` when run as a script. Contains POD documentation. |
 
 ## Module contract
 
@@ -28,9 +28,9 @@ module set shipped in `cf/lib/cf/`:
 | `account` | User and group management | Linux, BSD |
 | `aptpkg` | apt/dpkg package management | Debian/Ubuntu |
 | `brew` | Homebrew package management | macOS |
-| `package` | Dispatches to yumpkg/aptpkg/brew by OS | All |
+| `package` | Dispatches to yumpkg/aptpkg/brew by OS | RHEL/CentOS, Debian/Ubuntu, macOS |
 | `sysvinit` | SysV init service control | Linux, BSD |
-| `yumpkg` | yum package management | RHEL/CentOS/Fedora |
+| `yumpkg` | yum package management | RHEL/CentOS |
 
 Three loading styles, checked in order by `GetModule()`:
 
@@ -75,7 +75,6 @@ Built-in entries appended: `<scriptbase>/lib/cf`, `<scriptbase>`,
 
 ```
 $CF_PATH/
-  site.ini              # Site-wide key=value pairs
   PERHOST/
     <host>.ini          # Per-host variables with [module] sections
   <module>/
@@ -99,9 +98,15 @@ All runtime state lives under `$CF_VARDIR` (default: `/var/lib/cf` for root,
 | `$vardir/log` | Log file (when `LOG` flag is set) |
 | `$vardir/cksum` | Tied DBM file for checksum cache, by absolute path |
 | `$vardir/cf-flags` | Persistent flag overrides (key=value) |
+| `$vardir/host` | Name of this host's configuration, saved from `CF_HOST` or the host name |
+| `$vardir/backup/` | Backups of replaced and removed files |
+| `$vardir/backup.map` | Tied DBM file mapping original paths to backups |
+| `$vardir/*.lock` | Lock files guarding the DBM files |
 | `$vardir/session/` | Session state directories |
 | `$vardir/session/<id>/` | Per-session state |
 | `$vardir/session/<id>/init.sh` | Shell environment for script modules |
+| `$vardir/session/<id>/changes` | Number of changes so far |
+| `$vardir/session/<id>/fake/`, `fakepath/` | Dry run: would-be file contents, or where to find them |
 | `$vardir/session/<id>/configured/` | Module configuration success flags |
 | `$vardir/session/<id>/svc-<name>/` | Module temporary files |
 | `$vardir/session.cleanup` | Flag for daily session cleanup |

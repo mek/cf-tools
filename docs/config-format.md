@@ -10,9 +10,9 @@ config format.
 `cf` reads configuration from a tree of directories listed in `CF_PATH`. Each
 directory may contain:
 
-- `site.ini` — site-wide variables (simple `key=value` pairs)
 - `PERHOST/<host>.ini` — per-host variables with `[module]` sections
-- `<module>/cf.pl` or `<module>/configure.pl` — module code
+- `<module>/cf.pl`, `<module>/configure.pl` or `<module>/configure` — module code
+- `<module>/site.ini` — settings for the module on all hosts
 - `<module>/` — additional module data files
 
 ## Environment Variables
@@ -22,25 +22,51 @@ directory may contain:
 | `CF_VARDIR` | State directory. Defaults to `/var/lib/cf` (root) or `~/.cf` (user). |
 | `CF_PATH` | Colon-separated module search path. Built-in entries appended: `<scriptbase>/lib/cf`, `<scriptbase>`, `/var/lib/cf/inputs`. |
 | `CF_BASEDIR` | Legacy single-directory alternative to `CF_PATH`. |
+| `CF_HOST` | Name used to find this host's configuration. **Saved in `$CF_VARDIR/host` and used by later runs without `CF_HOST`.** Defaults to the saved name, or else the host name without its domain. |
 | `CF_FLAGS` | Colon-delimited modal flags, e.g. `:INFORM=1:DRYRUN=0:`. Set by `SetFlags()`, inherited by child processes. |
 | `CF_SESSION` | Path to current session state directory. Set by `GetSession()`. |
 | `CF_UNAME` | Cached result of `uname`. Set by `get_uname()`. |
 | `CF_OS` | Colon-delimited OS metadata: `class:name:version:cpu:os:all:platform`. Set by `getos()`. |
 
+## cf-flags
+
+Optional file `$CF_VARDIR/cf-flags` with default settings for every run, as
+`NAME=VALUE` lines. `CF_FLAGS` and then command line options override it.
+
+| Name | Default | Purpose |
+|---|---|---|
+| `INFORM` | `0` | Show changes (`-I`) |
+| `DRYRUN` | `0` | Dry run (`-n`) |
+| `DEBUG` | `0` | Show debugging messages (`-d`) |
+| `LOG` | `0` | `1` logs to `$CF_VARDIR/log`, `syslog` or `syslog:FACILITY` to the system log |
+| `COPY_TYPE` | `mtime` | Default for `-copytype` |
+| `VERIFY` | `none` | Default for `-verify` |
+| `NEW_TIME` | `0` | Default for `-newtime` |
+| `BACKUP` | `original` | Default for `-backup` |
+| `TEMPDIR` | empty | Directory for temporary files. Empty means next to the target |
+| `LOCK_WAIT` | `30` | Seconds to wait for a lock |
+| `LOCK_EXPIRE` | `3600` | Seconds after which the holder of a lock may be killed |
+| `DELETE_CORRUPT_DB` | `0` | Delete the checksum cache and retry if it is corrupt |
+
 ## site.ini
 
-Simple `key=value` pairs, one per line. Blank lines and lines starting with
-`#` are ignored. Read by `LoadVars()` in `cf/bin/cf`.
+Settings for one module on all hosts, in `<module>/site.ini`. A `site.ini` at the
+top of a `CF_PATH` directory is not read. The host's file (below) overrides it.
+
+One `key=value` pair per line. Blank lines and lines starting with `#` are
+ignored. Spaces around `=` and at the end of a line are **not** removed: they
+become part of the key or value. Read by `LoadVars()` in `cf/bin/cf`.
 
 ```
-# site.ini example
+# account/site.ini example
 uid_range=1000:1999
 gid_range=1000:1999
-environ=debian
-reltag=prod
 ```
 
-Site-wide defaults that `build.py` would set via `auto_sitevars()`:
+Defaults that the old `build.py` set via `auto_sitevars()`. Without them the
+modules use the same values, except that an unset `reltag` means the package
+manager's own configuration is left alone. Setting it to anything, even nothing,
+makes `aptpkg` and `yumpkg` install the files they come with:
 
 | Key | Default | Used by |
 |---|---|---|
@@ -51,9 +77,9 @@ Site-wide defaults that `build.py` would set via `auto_sitevars()`:
 | `matching_groups` | `0` | account |
 | `make_homes_matching` | `""` | account |
 | `make_homes_mode` | `""` | account |
-| `required` | `""` | aptpkg, yumpkg, package |
+| `required` | `""` | aptpkg, yumpkg, brew, package |
 | `reltag` | `""` | aptpkg, yumpkg |
-| `environ` | `"debian"` or `"centos"` | aptpkg, yumpkg |
+| `environ` | `"debian"` or `"centos"` | yumpkg (`aptpkg` no longer uses it) |
 | `services` | `""` | sysvinit |
 | `services_nostart` | `""` | sysvinit |
 
@@ -61,7 +87,13 @@ Site-wide defaults that `build.py` would set via `auto_sitevars()`:
 
 Per-host variables are stored in `PERHOST/<host>.ini` relative to each
 `CF_PATH` entry. The file contains `[module]` sections followed by `key=value`
-pairs for that module.
+pairs for that module. Only the first such file found in `CF_PATH` is used.
+
+Section names may contain only letters, digits and underscores. A line such as
+`[my-module]` is not recognized as a section, and the settings after it are added
+to the section before it.
+
+`cf all` configures every module that has a section, even an empty one.
 
 ```
 # PERHOST/myhost.ini example
@@ -82,8 +114,8 @@ services_nostart=redis
 
 Two different paths are used for per-host files:
 
-- `LoadHostVars()` in `cf/bin/cf` (line ~801) reads: `$basedir/PERHOST/<host>.ini`
-- The generated `init.sh` (line ~3761) sources: `$cf_svcdir/PERHOST/<host>/host.ini`
+- `LoadHostVars()` in `cf/bin/cf` reads: `$basedir/PERHOST/<host>.ini`
+- The `init.sh` generated by `GetSession()` sources: `$cf_svcdir/PERHOST/<host>/host.ini`
 
 These are different layouts. The `LoadHostVars` path (`PERHOST/<host>.ini`)
 is what the `cf` binary actually reads at runtime. The `init.sh` path

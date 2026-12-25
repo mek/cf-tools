@@ -15,7 +15,7 @@ services, and user accounts through a modular extension system.
 
 - Perl 5 (5.26+ recommended; developed on 5.42)
 - No required CPAN modules. Optional modules enable extra features:
-  - `File::Chmod` — symbolic mode strings (e.g. `g+w`)
+  - `File::chmod` — symbolic mode strings (e.g. `g+w`)
   - `LWP` / `Crypt::SSLeay` / `IO::Socket::SSL` — URL fetching
   - `Digest::MD5` — MD5 checksums
   - `String::CRC::Cksum` — external checksum comparison
@@ -44,13 +44,23 @@ CF_VARDIR="$SCRATCH/vardir" CF_PATH="$SCRATCH/inputs" \
 rm -rf "$SCRATCH"
 ```
 
+`cf helpcommands` lists the commands, `cf helpmodules` the modules, and `cf man`
+shows the manual. Use `-n` for a dry run and `-I` to see what changes.
+
+## Platform support
+
+Developed and tested on Linux (Fedora). macOS and BSD code exists but is not
+tested. The `package` module does not work on Fedora yet (M6 in
+[ROADMAP.md](ROADMAP.md)).
+
 ## Tree layout
 
 ```
 cf/
   bin/
-    cf              Main tool (single file, ~4300 lines, 7 packages)
+    cf              Main tool (single file, 7 packages)
     test-cf         Test suite (Test::More)
+    test-rel        Tests for rel
     test-cflock     Lock test helper
     cf-tune         Checksum benchmark harness
     rel             POSIX sh release-tree snapshot tool
@@ -61,10 +71,10 @@ cf/
     brew/           Homebrew package module (macOS)
     package/        Package dispatcher (yumpkg, aptpkg, or brew)
     sysvinit/       SysV init service control + init-template
-    yumpkg/         yum package module (RHEL/CentOS/Fedora)
+    yumpkg/         yum package module (RHEL/CentOS)
 docs/
     config-format.md    Configuration file formats
-    writing-modules.md  Module authoring guide (skeleton)
+    writing-modules.md  Module authoring guide
 LICENSE             GPLv3 text
 ```
 

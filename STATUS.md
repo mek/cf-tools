@@ -4,7 +4,31 @@ Last updated: 2026-12-25
 
 ---
 
-## read_command and MD5 rcopy (2026-12-25) — latest unit
+## Documentation update (2026-12-25) — latest unit
+
+**Authorization:** principal asked for the documents to be updated. One local
+commit on `dev`. Not pushed: this and the six commits before it.
+
+**Done:**
+- `docs/writing-modules.md` written in full, replacing the skeleton.
+- `docs/config-format.md`: `CF_HOST`, `cf-flags`, and which `site.ini` is read.
+- `ARCHITECTURE.md`: all state files; line numbers dropped, as they go stale.
+- `TESTING.md`: what is covered, and the current baseline.
+- `ROADMAP.md`: engine issue A (E1) withdrawn, M6 findings, known issues list.
+- `AGENTS.md`: `brew` operations that install software must not be run.
+- Manual (`cf man`): name, and globs instead of regular expressions. The full
+  rewrite still waits for the scope decision (Stream 5).
+
+**Evidence:** the example module, script module and commands in the guide were
+run in scratch directories. Every exported function is mentioned in the guide.
+`perl -I. test-cf` 335 ok, 0 failures; `sh test-rel` 41 passed;
+`perl -wc cf/bin/cf` 0 warnings.
+
+**Next (proposed):** rescope M6 using the findings in `ROADMAP.md`.
+
+---
+
+## read_command and MD5 rcopy (2026-12-25)
 
 **Authorization:** principal approved both fixes with regression tests. One
 local commit each on `dev`. Not pushed: these, the three commits of the unit
@@ -325,7 +349,7 @@ justification when M6 lands).
 comment review).
 
 **Awaiting principal decisions (do NOT implement without sign-off):**
-- E1: `%file_info` cache never cleared (affects aptpkg/yumpkg)
+- E1: `%file_info` cache never cleared — withdrawn 2026-12-25, not a bug
 - E2: `read_command` invokes shell (injection class)
 - Engine issue C: `LoadPerlMod` string eval inherits engine file
   lexicals — fragments can silently alias engine state
@@ -419,7 +443,7 @@ cygwin SIDs). Small, safe, well-defined.
 tests for module loader, getos, package dispatcher).
 
 **Awaiting principal decisions (do NOT implement without sign-off):**
-- E1: `%file_info` cache never cleared (affects aptpkg/yumpkg)
+- E1: `%file_info` cache never cleared — withdrawn 2026-12-25, not a bug
 - E2: `read_command` invokes shell (injection class)
 - D1-D7: PERHOST path, package:configure, $Id$, license, name, BSD, upstream
 
