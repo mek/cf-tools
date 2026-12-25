@@ -7,11 +7,12 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 234;
+use Test::More tests => 239;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
 use File::Basename;
+use Cwd ();
 use Scalar::Util qw(refaddr);
 
 eval { require "File::chmod"; };
@@ -1192,3 +1193,36 @@ EOF_M3SCRIPT
 }
 
 
+# --- Checksums must not run commands embedded in file names ---
+{
+    # Perl's two-argument open() treats a trailing "|" as a command to run.
+    my $dir = "$tmpdir/hostile";
+    mkdir($dir) or die $!;
+    my $file = "$dir/x;touch PWNED|";
+    open(my $fh, '>', $file) or die $!;
+    print $fh "data\n";
+    close($fh) or die $!;
+
+    # The embedded command would create its marker in the current directory
+    my $wd = Cwd::getcwd();
+    chdir($tmpdir) or die $!;
+
+    require Digest::MD5;
+    is(eval { Cf::MD5($file) }, Digest::MD5::md5("data\n"),
+        "hostile name: MD5() reads the file itself");
+    ok(!-e "PWNED", "hostile name: MD5() runs no command");
+    unlink("PWNED");
+
+    # Fails after the open if String::CRC::Cksum is missing - that is fine,
+    # the open is what is being tested.
+    eval { Cf::CksumInt($file) };
+    ok(!-e "PWNED", "hostile name: CksumInt() runs no command");
+    unlink("PWNED");
+
+    eval { toc(-field => 'md5', $dir) };
+    is($@, "", "hostile name: toc -field md5 succeeds");
+    # toc works from inside the directory, so the marker would be there
+    ok(!-e "$dir/PWNED", "hostile name: toc -field md5 runs no command");
+
+    chdir($wd) or die $!;
+}

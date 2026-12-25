@@ -1647,7 +1647,8 @@ sub MD5 ($) {
 
     require Digest::MD5;
 
-    open(FILE, $path) or die $!;
+    # Three-argument open: with two, a path ending in "|" is run as a command.
+    open(FILE, '<', $path) or die "can't open $path: $!\n";
     binmode(FILE);
     my $sum = Digest::MD5->new->addfile(*FILE)->digest;
     close(FILE) or die $!;
@@ -1798,7 +1799,8 @@ sub Cksum ($) {
 sub CksumInt($) {
     my ($path) = @_;
     my $fh = new IO::File;
-    open($fh, $path) or die $!;
+    # Three-argument open: with two, a path ending in "|" is run as a command.
+    open($fh, '<', $path) or die "can't open $path: $!\n";
     binmode($fh);
     my $sum = String::CRC::Cksum::cksum($fh);
     close($fh) or die $!;

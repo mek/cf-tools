@@ -101,6 +101,10 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   - **`ls` parsing**: Added directory check before processing entries.
   - **`Age` function**: Quoted argument, explicit `// 0` for nonexistent
     files.
+- **Command execution through file names** (`cf/bin/cf`, critical): `MD5()`
+  and `CksumInt()` used two-argument `open`, which runs a path ending in `|` as
+  a shell command. `cf toc -field md5` or an MD5 copy of a directory containing
+  such a file ran the command. Both now use three-argument `open`.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

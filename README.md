@@ -50,7 +50,7 @@ rm -rf "$SCRATCH"
 cf/
   bin/
     cf              Main tool (single file, ~4300 lines, 7 packages)
-    test-cf         Test suite (Test::More, 116 tests)
+    test-cf         Test suite (Test::More)
     test-cflock     Lock test helper
     cf-tune         Checksum benchmark harness
     rel             POSIX sh release-tree snapshot tool
