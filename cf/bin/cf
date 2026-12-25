@@ -1327,6 +1327,14 @@ sub TieAnyDBM(\%$) {
 
 ##--------
 
+# Check if a process exists, including one that we have no permission to signal
+# because it belongs to another user.
+
+sub ProcessExists($) {
+    my ($pid) = @_;
+    return (kill(0, $pid) || $!{EPERM}) ? 1 : 0;
+}
+
 # Kill specified process (assuming it exists) and verify that process no
 # longer exists. Tries escalating series of signals. Returns 1 if process is
 # gone, 0 if process would not die.
@@ -1334,22 +1342,23 @@ sub TieAnyDBM(\%$) {
 sub VerifiedKill($) {
     my ($pid) = @_;
 
-    kill('INT', $pid);
-    kill(0, $pid) or return 1; # Return 1 if process cannot be reached
+    # No point in trying harder if we have no permission
+    return 0 if !kill('INT', $pid) && $!{EPERM};
+    ProcessExists($pid) or return 1;
 
     sleep(2);
 
     kill('TERM', $pid);
-    kill(0, $pid) or return 1; # Return 1 if process cannot be reached
+    ProcessExists($pid) or return 1;
 
     sleep(2);
 
     kill('KILL', $pid);
-    kill(0, $pid) or return 1; # Return 1 if process cannot be reached
+    ProcessExists($pid) or return 1;
 
     sleep(1);
 
-    kill(0, $pid) or return 1; # Return 1 if process cannot be reached
+    ProcessExists($pid) or return 1;
 
     # We failed
     return 0;
@@ -4047,67 +4056,86 @@ sub new {
     bless($self, $class);
 
     my $start = time();
-    my $now = $start;
-    my $vardir = Cf::GetVarDir();
+    Cf::RealMakeDir(Cf::GetVarDir());
+    while (!$self->try_lock()) {
+	if (time() - $start >= $flags{LOCK_WAIT}) {
+	    # We have waited too long - give up.
+	    die "lock $name held by process $self->{holder}\n";
+	}
+	# Keep waiting for prior process to finish. The lock file must not be
+	# held here: the holder needs it to release the lock, and others need
+	# it for unrelated locks.
+	sleep(1);
+    }
+    return $self;
+}
 
-    Cf::RealMakeDir($vardir);
+# Try to take the lock, without waiting. Returns 1 on success, or 0 if it is
+# validly held by another process (whose id is then in $self->{holder}). Holds
+# the lock file throughout, so checking and taking are a single step.
+
+sub try_lock {
+    my $self = shift;
+    my $name = $self->{name};
+    my $vardir = Cf::GetVarDir();
+    my $taken = 0;
+
     my %lockmap;
     Cf::TieFile(%lockmap, "$vardir/locks");
     eval {
-	if (defined $lockmap{$name}) {
-	    # Prior lock recorded - check if valid.
-	    # Entries written by older versions have no identity.
-	    my ($lockpid, $locktime, $lockident)
-		    = split(' ', $lockmap{$name});
-	    while ( kill(0, $lockpid) ) {
-		# A process with that id exists - but the id may have been
-		# reused since the lock was taken.
-		my $ident = Cf::ProcessIdent($lockpid);
-		# May have exited since the check above
-		last if !defined $ident && !kill(0, $lockpid);
-		my $confirmed = defined $lockident && defined $ident;
-		if ($confirmed && $ident ne $lockident) {
-		    Cf::Debug("lock $name is stale, $lockpid was reused");
-		    last;
-		}
-
-		# Prior locking process still exists.
-		$now = time();
-		if ($now - $locktime > $flags{LOCK_EXPIRE}) {
-		    # Never kill a process that might not be the lock holder.
-		    die "lock $name held by process $lockpid has expired, but"
-			    . " can't confirm that process took the lock - if"
-			    . " no cf is running remove $vardir/locks*\n"
-			unless $confirmed;
-
-		    # Lock has timed out - break it (killing prior process)
-		    Cf::Warn("breaking old lock $name from $lockpid");
-		    Cf::VerifiedKill($lockpid)
-			or die "can't kill proc $lockpid to break lock $name\n";
-
-		} else {
-		    # Lock has not expired
-		    if ($now - $start >= $flags{LOCK_WAIT}) {
-			# We have waited too long - give up.
-			die "lock $name held by process $lockpid\n";
-		    } else {
-			# Keep waiting for prior process to finish
-			sleep(2);
-		    }
-		}
-	    }
-	    # We get to replace the lock
+	if (!defined $lockmap{$name}
+		|| $self->is_stale($lockmap{$name}, $vardir)) {
+	    my $ident = Cf::ProcessIdent($PID);
+	    $lockmap{$name}
+		    = join(' ', $PID, time(), defined $ident ? $ident : ());
+	    $taken = 1;
 	}
-	my $ident = Cf::ProcessIdent($PID);
-	$lockmap{$name} = join(' ', $PID, $now, defined $ident ? $ident : ());
     };
     my $err = $@;
     Cf::UntieFile(%lockmap);
 
     # Throw error if lock failed
     die $err if $err;
+    return $taken;
+}
 
-    return $self;
+# Check if an existing lock entry can be replaced. Kills the holder if the lock
+# has expired.
+
+sub is_stale {
+    my ($self, $entry, $vardir) = @_;
+    my $name = $self->{name};
+
+    # Entries written by older versions have no identity.
+    my ($lockpid, $locktime, $lockident) = split(' ', $entry);
+    $self->{holder} = $lockpid;
+    return 1 unless Cf::ProcessExists($lockpid);
+
+    # A process with that id exists - but the id may have been reused since the
+    # lock was taken.
+    my $ident = Cf::ProcessIdent($lockpid);
+    # May have exited since the check above
+    return 1 if !defined $ident && !Cf::ProcessExists($lockpid);
+    my $confirmed = defined $lockident && defined $ident;
+    if ($confirmed && $ident ne $lockident) {
+	Cf::Debug("lock $name is stale, $lockpid was reused");
+	return 1;
+    }
+
+    # Prior locking process still exists.
+    return 0 if time() - $locktime <= $flags{LOCK_EXPIRE};
+
+    # Never kill a process that might not be the lock holder.
+    die "lock $name held by process $lockpid has expired, but can't confirm"
+	    . " that process took the lock - if no cf is running remove"
+	    . " $vardir/locks*\n"
+	unless $confirmed;
+
+    # Lock has timed out - break it (killing prior process)
+    Cf::Warn("breaking old lock $name from $lockpid");
+    Cf::VerifiedKill($lockpid)
+	    or die "can't kill proc $lockpid to break lock $name\n";
+    return 1;
 }
 
 sub DESTROY($) {

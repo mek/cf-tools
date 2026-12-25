@@ -4,7 +4,36 @@ Last updated: 2026-12-25
 
 ---
 
-## Command restriction (2026-12-25) — latest unit
+## Lock waiting fixes (2026-12-25) — latest unit
+
+**Authorization:** principal approved both lock fixes with regression tests,
+after a read-only investigation. One local commit on `dev`; not pushed.
+
+| Bug | Fix |
+|---|---|
+| A waiting process held the shared lock file, blocking the holder and all other locks | Hold it only while checking (`try_lock`), and check once a second |
+| Without root, another user's process was treated as gone | `ProcessExists()` counts it as running |
+
+**Evidence:** new tests against the old engine: 7 failures. With the fixes:
+`perl -I. test-cf` 306 ok, 0 failures; `sh test-rel` 41 passed;
+`perl -wc cf/bin/cf` 0 warnings. In the investigation, a 2 second holder with an
+8 second waiter took 8.7s before and 2.0s with the prototype.
+
+**Not verified:** macOS, BSD, and the `BerkeleyDB` backend. From reading the
+code, that backend may let two processes take the same lock at once, as it has
+no lock around checking and taking.
+
+**Known limit, not changed:** the `_checksum` lock is kept until `cf` exits or
+starts another command. A second `cf` that copies files now waits properly, but
+still fails if the first keeps it for longer than `LOCK_WAIT` (30 seconds).
+
+**Next (proposed):** remaining medium findings: stale `run -timeout` alarm,
+relative checksum cache paths, 100 KB `read_command` limit, MD5 `rcopy`, user
+name matching in `account`. Then documentation, then M6 once rescoped.
+
+---
+
+## Command restriction (2026-12-25)
 
 **Authorization:** principal explicitly approved this public interface change:
 `cf` accepts only its listed commands plus `all`, `man` and the aliases. One

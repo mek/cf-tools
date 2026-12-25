@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 298;
+use Test::More tests => 306;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1575,4 +1575,106 @@ SCRIPT
         'sub hello { return "hello @_" } string_op("hello");');
     ($rc, $out) = $cli->('climod:hello', 'x');
     like($out, qr/hello x/, "commands: module function works");
+}
+
+# --- Waiting for a lock must not stop others from using locks ---
+{
+    use Time::HiRes ();
+    my $lockfile = "$ENV{CF_VARDIR}/locks";
+    my $entry = sub {
+        my ($name, $value) = @_;
+        my %map;
+        Cf::TieFile(\%map, $lockfile);
+        $map{$name} = $value if defined $value;
+        my $result = $map{$name};
+        Cf::UntieFile(\%map);
+        return $result;
+    };
+    # Start another process that takes a lock and keeps it for some seconds
+    my $holder = sub {
+        my ($name, $secs) = @_;
+        my $pid = fork();
+        die "can't fork: $!" unless defined $pid;
+        if ($pid == 0) {
+            exec($^X, dirname($0)."/test-cflock", $name, $secs);
+            POSIX::_exit(127);
+        }
+        return $pid;
+    };
+    my $wait_taken = sub {
+        my ($name) = @_;
+        foreach (1 .. 100) {
+            return if $entry->($name);
+            Time::HiRes::sleep(0.05);
+        }
+        die "lock $name was never taken";
+    };
+
+    Cf::SetFlags('LOCK_EXPIRE=60', 'LOCK_WAIT=10');
+
+    my $pid = $holder->("wait1", 2);
+    $wait_taken->("wait1");
+    my $lock = eval { new Cf::Lock("wait1") };
+    ok($lock, "lock wait: get the lock once the holder is done") or diag($@);
+    undef $lock;
+    waitpid($pid, 0);
+    is($?, 0, "lock wait: holder finishes normally");
+
+    # One process holds a lock and another waits for it
+    $pid = $holder->("wait2", 4);
+    $wait_taken->("wait2");
+    my $waiter = $holder->("wait2", 0);
+    Time::HiRes::sleep(1);
+    my $start = Time::HiRes::time();
+    $lock = eval { new Cf::Lock("unrelated") };
+    my $elapsed = Time::HiRes::time() - $start;
+    ok($lock && $elapsed < 2, "lock wait: unrelated lock is not delayed")
+        or diag("took $elapsed seconds: $@");
+    undef $lock;
+    waitpid($pid, 0);
+    waitpid($waiter, 0);
+    is($?, 0, "lock wait: waiting process gets the lock");
+
+    # Processes competing for a lock must never overlap
+    my $counter = "$tmpdir/counter";
+    Cf::RealWriteFile($counter, "0");
+    my @pids;
+    foreach (1 .. 4) {
+        my $child = fork();
+        die "can't fork: $!" unless defined $child;
+        if ($child == 0) {
+            foreach (1 .. 2) {
+                eval {
+                    my $held = new Cf::Lock("counter");
+                    my $n = Cf::ReadFile($counter);
+                    Time::HiRes::sleep(0.05);
+                    Cf::RealWriteFile($counter, $n + 1);
+                };
+            }
+            POSIX::_exit(0);
+        }
+        push(@pids, $child);
+    }
+    waitpid($_, 0) foreach @pids;
+    is(Cf::ReadFile($counter), "8", "lock wait: competing processes take turns");
+
+    # Lock held by a process that belongs to another user
+    SKIP: {
+        skip "process 1 can be signalled", 3 if kill(0, 1) || !$!{EPERM};
+        Cf::SetFlags('LOCK_WAIT=1');
+        $entry->("foreign", join(' ', 1, time(), Cf::ProcessIdent(1) || ()));
+        $lock = eval { new Cf::Lock("foreign") };
+        like($@, qr/lock foreign held by process 1\b/,
+            "lock: another user's process still holds its lock");
+        undef $lock;
+
+        $entry->("foreign", join(' ', 1, time() - 7200, Cf::ProcessIdent(1) || ()));
+        $lock = eval { new Cf::Lock("foreign") };
+        like($@, qr/(can't kill proc 1 |can't confirm)/,
+            "lock: expired lock is kept if the holder can't be stopped");
+        undef $lock;
+        like($entry->("foreign"), qr/^1 /, "lock: entry is left alone");
+    }
+
+    Cf::SetFlags('LOCK_EXPIRE=3600', 'LOCK_WAIT=30');
 }

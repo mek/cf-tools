@@ -140,6 +140,14 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   command is not run if they are wrong. **Behavior change:** configurations
   that relied on this when run without root now fail. Naming the current user
   still works.
+- **Waiting for a lock blocked everyone** (`cf/bin/cf`): a waiting process kept
+  the shared lock file locked, so the holder could not release its lock, the
+  wait always timed out, and every other `cf` needing any lock was stuck for up
+  to `LOCK_WAIT` seconds. The file is now released between checks.
+- **Locks of other users were ignored** (`cf/bin/cf`): without root, a holder
+  that `cf` had no permission to signal was treated as gone and its lock taken
+  over. It now counts as running. If its lock has expired but it can't be
+  stopped, `cf` reports an error and leaves the lock alone.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,
