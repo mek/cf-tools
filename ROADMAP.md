@@ -215,6 +215,8 @@ and have not been reproduced.
 - `helpmodules` never shows descriptions, even for modules with a `#BRIEF:` line.
 - `setline` on an empty file leaves a blank first line.
 - `--help` exits with status 1.
+- On Ubuntu `getos` reports the Debian version it is based on, such as
+  `debian-bookworm/sid`.
 
 **Modules**
 - `yumpkg` misses a change by another program in the same second as the previous

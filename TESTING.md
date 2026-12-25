@@ -90,6 +90,10 @@ Four tests skip unless running as root (uid 0):
 - `disable(), rotate preserve group`
 - `perms: root keeps the owner`
 
+As root, six others skip instead: they need a user without special rights, or a second
+group. The suite passes as root on Fedora 44, AlmaLinux 9.9 and Ubuntu 22.04, tested in
+containers. `File::chmod` and `String::CRC::Cksum` were installed on Ubuntu.
+
 ## Optional dependency skips
 
 - `File::chmod` — 6 tests skip if unavailable (symbolic mode tests)
@@ -100,7 +104,9 @@ Four tests skip unless running as root (uid 0):
 If `Test::More` is unavailable, the test script fails immediately with a
 compile error. This is an `unverified` result, not a pass.
 
-If `File::Temp` is unavailable, the test script fails at compile time.
+If `File::Temp` or `Time::HiRes` is unavailable, the test script fails at compile time.
+Both come with Perl, but some systems package them separately. On a minimal AlmaLinux,
+RHEL or Fedora, `dnf install perl` installs all of them. `test-rel` needs `rsync`.
 
 ## Current baseline (2026-12-25, Perl 5.42.3, Fedora 44)
 

@@ -4,10 +4,36 @@ Last updated: 2026-12-25
 
 ---
 
-## Decisions D1, D2, D3 and D5 (2026-12-25) — latest unit
+## Findings of the container tests (2026-12-25) — latest unit
 
-**Authorization:** principal decided all four. Three local commits on `dev`, not pushed;
-nor are the three of the unit below.
+**Authorization:** principal approved running `yumpkg`, `aptpkg` and the test suite as
+root in temporary containers, an exception to `AGENTS.md`, and then fixing the four
+findings. One local commit each on `dev`, not pushed.
+
+- `aptpkg` missed packages that `dpkg` lists as `NAME:ARCH`.
+- `getos` did not recognize AlmaLinux and Rocky Linux. They are `rhel` now.
+- Five tests of symbolic modes never ran.
+- `TESTING.md` lists what a minimal system needs for the tests.
+
+**Evidence:**
+- Host: `perl -I. test-cf` 534 ok, 0 failures; `sh test-rel` 41 passed; `perl -wc cf/bin/cf`
+  0 warnings. With the old code 12 of the tests fail.
+- As root on AlmaLinux 9.9 and Ubuntu 22.04: 534 ok, 0 failures; `test-rel` 41 passed.
+- Real installs, removals, repeated and dry runs of packages on both, and of a group on
+  AlmaLinux, are correct. The `account` module was replaced by an empty one.
+- Before these fixes, on Fedora 44 as root: 521 ok, and packages and groups correct.
+
+**Not verified:** Rocky Linux (only the text of its release file), `account` and
+`sysvinit`, `reltag`, macOS and BSD.
+
+**Next (proposed):** update `master`, which is far behind `dev`.
+
+---
+
+## Decisions D1, D2, D3 and D5 (2026-12-25)
+
+**Authorization:** principal decided all four. Three commits on `dev`, pushed
+with approval.
 
 - **D1:** GPL version 2 or later. `LICENSE` now has the GPLv2 text instead of GPLv3.
 - **D2:** the project goes its own way, and credits Martin Andrews in the README.
@@ -26,8 +52,8 @@ or later still applies to the code are in `ROADMAP.md`. This is not legal advice
 
 ## Decisions D4, D6 and D7 (2026-12-25)
 
-**Authorization:** principal decided these as proposed. One local commit each on `dev`,
-not pushed.
+**Authorization:** principal decided these as proposed. One commit each on `dev`, pushed
+with approval.
 
 - **D4:** `$Id$` tags removed from 9 files.
 - **D6:** `PERHOST/<host>.ini` is the only layout. The other file, which only script modules
