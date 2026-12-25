@@ -232,6 +232,8 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - **One layout for host files**: `PERHOST/<host>.ini`. Script modules that load
   `$CF_SESSION/init.sh` also read `<module>/PERHOST/<host>/host.ini`. **Incompatible:**
   that file is not used any more, and gives a warning.
+- Documented that `package` installs both its own `required` packages and those of the
+  real package module. This was undecided, and is intended.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

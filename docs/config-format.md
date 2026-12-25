@@ -83,6 +83,24 @@ makes `aptpkg` and `yumpkg` install the files they come with:
 | `services` | `""` | sysvinit |
 | `services_nostart` | `""` | sysvinit |
 
+### Packages: `package` and the real module
+
+`package` uses `yumpkg`, `aptpkg` or `brew`, depending on the system. Both sections can
+have a `required` list. Configuring `package` handles both: first the list of the real
+module, then its own. Use `[package]` for packages with the same name everywhere, and
+the real module for the rest:
+
+```
+[package]
+required=curl:git
+
+[yumpkg]
+required=@development-tools
+```
+
+Don't require a package in one list and remove it (`-name`) in the other: it would be
+installed and removed again on each run.
+
 ## PERHOST layout
 
 Per-host variables are stored in `PERHOST/<host>.ini` relative to each

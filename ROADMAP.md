@@ -247,12 +247,9 @@ These are **not** resolved. Do not implement them without explicit sign-off.
 6. **PERHOST path layout** — Decided 2026-12-25: `PERHOST/<host>.ini` is the only
    layout. `<module>/PERHOST/<host>/host.ini` is no longer read.
 
-7. **`package:configure` double-install** — `package/cf.pl` calls
-   `$svc_realpkg->configure()` (which installs the real module's
-   `$required`) AND separately calls `$svc_realpkg->remove()`/
-   `$svc_realpkg->install()` with `package`'s own `$required`. These are
-   different config sections (`[package]` vs `[brew]`/`[aptpkg]`/`[yumpkg]`).
-   Is this intended, or should `package:configure` only delegate?
+7. **`package:configure` double-install** — Decided 2026-12-25: intended. `package`
+   installs the packages of the real module's section, and then those of its own. See
+   `docs/config-format.md`.
 
 ## Provisional assumptions
 

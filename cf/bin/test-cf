@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 519;
+use Test::More tests => 521;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1171,9 +1171,7 @@ EOF_M3SCRIPT
         "M5 package: is_installed delegates to real package module");
     like($pkg_source, qr/boolean_op\('is_installed'\)/,
         "M5 package: is_installed registered as boolean_op");
-    # Note: configure() calls $svc_realpkg->configure() AND its own
-    # remove/install with package's $required - open decision D7
-    # (possible double-install), intentionally not asserted here.
+    # configure() also installs its own packages, see the tests of that below.
 }
 
 # --- C1: File::Copy no longer shadowed by cf's copy operation ---
@@ -2735,4 +2733,34 @@ EOF
     like($out, qr/^site=yes host= h$/m, "init.sh: the old host.ini is not used");
     like($out, qr{^:warn:.*/s/PERHOST/h/host\.ini is not used.*PERHOST/h\.ini}m,
         "init.sh: warning about an old host.ini");
+}
+
+# --- package: installs its own packages as well as those of the real module ---
+{
+    # Only the extracted function, with a fake package module
+    package PackageTest;
+    use strict;
+    our ($required, $svc_realpkg, @calls);
+    sub get_options { return @_ }
+    sub new { return bless({}) }
+    sub configure_real { push(@calls, "configure") }
+    sub install { shift; push(@calls, "install @_") }
+    sub remove { shift; push(@calls, "remove @_") }
+
+    my $source = Cf::RawReadFile(main::dirname($0) . "/../lib/cf/package/cf.pl");
+    my ($sub) = ($source =~ /^(sub configure\b.*?^\}\n)/ms);
+    $sub =~ s/^sub configure\b/sub configure_package/;
+    $sub =~ s/->configure\(/->configure_real(/;
+    eval("$sub 1") or die $@;
+    $svc_realpkg = new();
+
+    $required = "a:-b:c:-d";
+    configure_package({});
+    main::is(join("|", @calls), "configure|remove b d|install a c",
+        "package: real module is configured first, then own packages");
+    @calls = ();
+    $required = "";
+    configure_package({});
+    main::is(join("|", @calls), "configure|remove |install ",
+        "package: real module is configured without own packages too");
 }

@@ -4,10 +4,27 @@ Last updated: 2026-12-25
 
 ---
 
-## Modules can't see engine variables (2026-12-25) — latest unit
+## Decisions D4, D6 and D7 (2026-12-25) — latest unit
+
+**Authorization:** principal decided these as proposed. One local commit each on `dev`,
+not pushed.
+
+- **D4:** `$Id$` tags removed from 9 files.
+- **D6:** `PERHOST/<host>.ini` is the only layout. The other file, which only script modules
+  read through `init.sh`, is ignored with a warning.
+- **D7:** `package` installing two lists is intended. Documented, no change in behavior.
+
+**Evidence:** `perl -I. test-cf` 521 ok, 0 failures; `sh test-rel` 41 passed;
+`perl -wc cf/bin/cf` 0 warnings.
+
+**Next (proposed):** decisions D1 (license), D2 (upstream), D3 (name) and D5 (BSD).
+
+---
+
+## Modules can't see engine variables (2026-12-25)
 
 **Authorization:** principal approved fixing engine issue C with regression tests. One
-local commit on `dev`, not pushed.
+commit on `dev`, pushed with approval.
 
 **Done:** a module that used an engine variable, such as `$update`, without declaring its
 own changed the state of the engine. That could turn off a dry run. Such a module now

@@ -31,6 +31,8 @@ sub remove {
 }
 null_op('remove', 'remove packages');
 
+# Installs the packages required by the real module (from its own section), and
+# then those required by this one. That is intended, see docs/config-format.md.
 sub configure {
     my ($o) = get_options({}, @_);
 
