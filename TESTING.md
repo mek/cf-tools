@@ -24,7 +24,7 @@ cd cf/bin && prove -I. test-cf
 - Locking (`Cf::Lock` — acquisition, conflict, expiry, breaking,
   reused PIDs, entries from older versions, waiting, competing processes, other
   users' processes)
-- `run()` — execution, dry-run, timeout, `-user` option (root only), commands
+- `run()` — execution, failure messages, dry-run, timeout, `-user` option (root only), commands
   that can't be started
 - `file()` — mode setting, `File::chmod` symbolic modes
 - `directory()` — creation, `-follow`/`-nofollow` link handling
@@ -100,7 +100,7 @@ If `File::Temp` is unavailable, the test script fails at compile time.
 ## Current baseline (2026-12-25, Perl 5.42.3, Fedora 44)
 
 ```
-463 tests, 463 ok, 0 failures
+468 tests, 468 ok, 0 failures
 18 skips: 4 "not root", 6 "no File::chmod", 7 "no String::CRC::Cksum",
           1 "not a debian platform"
 ```

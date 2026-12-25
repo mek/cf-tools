@@ -3463,7 +3463,12 @@ sub run {
 		    chomp($line);
 		    Info($line) if ($line =~ /\S/);
 		}
-		close(PIPE) or die $!;
+		if (!close(PIPE)) {
+		    # $! is only set if close itself failed
+		    die "$!\n" if $! != 0;
+		    die "killed by signal " . ($? & 127) . "\n" if $? & 127;
+		    die "exit status " . ($? >> 8) . "\n";
+		}
 		1;
 	    };
 	    my $err = $@;
@@ -3492,6 +3497,7 @@ sub run {
 		die "command timed out ($cmd)\n";
 	    } else {
 		close(PIPE);
+		chomp($err);
 		die "command failed ($cmd): $err\n";
 	    }
 	}

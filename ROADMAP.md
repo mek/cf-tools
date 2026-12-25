@@ -213,7 +213,7 @@ and have not been reproduced.
 - `testmod NAME` ignores the name and tests nothing.
 - `helpmodules` never shows descriptions, even for modules with a `#BRIEF:` line.
 - `setline` on an empty file leaves a blank first line.
-- `run` reports a failed command as "Died at ..." without its exit status.
+- `read_command` does not say with which exit status a command failed.
 - `--help` exits with status 1.
 
 **Modules**

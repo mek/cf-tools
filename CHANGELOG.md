@@ -213,6 +213,8 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   stopped others for 60 seconds.
 - **Failed `copy` check blocked the next try** (`cf/bin/cf`): if `-verify` failed or the size
   changed, a temporary file was left, which stopped others for 60 seconds.
+- **`run` hid why a command failed** (`cf/bin/cf`): it said "Died at ..." with a line number of
+  `cf`. It now gives the exit status or signal.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

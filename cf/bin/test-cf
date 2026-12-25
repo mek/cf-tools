@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 463;
+use Test::More tests => 468;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2455,4 +2455,19 @@ EOF
         eval { copy(-verify => 'md5', "$dir/src", $dest) };
         is($@ . Cf::ReadFile($dest), "right content", "copy retry: works at once ($what)");
     }
+}
+
+# --- run: failure message ---
+{
+    my $error = sub { eval { run(@_) }; return $@ };
+    is($error->('sh', '-c', 'exit 3'), "command failed (sh -c exit 3): exit status 3\n",
+        "run failure: exit status");
+    is($error->('sh', '-c', 'kill -9 $$'), "command failed (sh -c kill -9 \$\$): killed by signal 9\n",
+        "run failure: signal");
+    is($error->('sh', '-c', 'echo output; exit 1'),
+        "command failed (sh -c echo output; exit 1): exit status 1\n",
+        "run failure: after output");
+    is($error->(-timeout => 20, 'false'), "command failed (false): exit status 1\n",
+        "run failure: with a timeout");
+    is($error->('true'), "", "run failure: none for success");
 }
