@@ -82,6 +82,7 @@ makes `aptpkg` and `yumpkg` install the files they come with:
 | `reltag` | `""` | aptpkg, yumpkg (not useful with dnf5, which does not use `/etc/yum.conf`) |
 | `environ` | `"debian"` or `"centos"` | yumpkg (`aptpkg` no longer uses it) |
 | `services` | `""` | sysvinit |
+| `dirs`, `days`, `exclude` | `""`, `10`, `""` | temp, for `cf maint` |
 | `services_nostart` | `""` | sysvinit |
 
 ### Packages: `package` and the real module
@@ -118,6 +119,31 @@ one. The setting `updates` says which:
 - A dry run shows the command, not which packages have updates.
 - Updates that take over an hour need a higher `LOCK_EXPIRE`, see
   `docs/writing-modules.md`.
+
+### Temporary files: `temp`
+
+`cf maint` removes old files below the directories listed here:
+
+```
+[temp]
+dirs=/var/tmp/reports:/srv/app/cache
+days=30
+exclude=*.lock:important
+```
+
+| Setting | Meaning |
+|---|---|
+| `dirs` | Directories to clean up, with full paths. Nothing is removed without it |
+| `days` | Remove files that were not read, written or changed in any way for this long. Default `10`, may have decimals |
+| `exclude` | Patterns for names of files and directories to keep, such as `*.lock` |
+
+- Removed files are gone: `cf` makes no backup of them. Try it with `cf -n -I temp:maint`.
+- Subdirectories are cleaned up too, but not removed. Other file systems mounted there,
+  sockets, pipes and devices are left alone. Links are removed, not followed.
+- Top level directories other than `/tmp`, and system directories such as `/etc` or `/usr`,
+  are refused. So are paths that contain a link. Use the real path.
+- On systems with systemd, `/tmp` and `/var/tmp` are usually cleaned up by
+  `systemd-tmpfiles` already, which knows about files that must stay. Don't list them there.
 
 ## PERHOST layout
 

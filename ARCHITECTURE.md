@@ -29,6 +29,7 @@ module set shipped in `cf/lib/cf/`:
 | `aptpkg` | apt/dpkg package management | Debian/Ubuntu |
 | `brew` | Homebrew package management | macOS |
 | `package` | Dispatches to yumpkg/aptpkg/brew by OS | RHEL/CentOS/Fedora, Debian/Ubuntu, macOS |
+| `temp` | Removes old temporary files, with `cf maint` | All |
 | `sysvinit` | SysV init service control | Linux (BSD code is untested) |
 | `yumpkg` | Package management with yum, dnf4 or dnf5 | RHEL/CentOS/Fedora |
 

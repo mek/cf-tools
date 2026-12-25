@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 564;
+use Test::More tests => 591;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2315,6 +2315,7 @@ EOF
         brew => "install is_installed remove upgrade",
         package => "install is_installed maint remove",
         sysvinit => "disable enable graceful reload restart start status stop",
+        temp => "maint",
         yumpkg => "install is_installed remove upgrade",
     );
     my $libdir = dirname($0) . "/../lib/cf";
@@ -2955,4 +2956,122 @@ EOF
         $PackageMaint::updates = $value;
         is($try->("PackageMaint::maint"), $expected{$value}, "package:maint: updates=$value");
     }
+}
+
+# --- temp: removes old files, and nothing else ---
+{
+    # Only ever run maint on directories in $tmpdir here. The clock is changed below, so
+    # any other files would look old. Refused directories are tested with configure,
+    # which has the same check but can't remove anything.
+    my $dir = Cwd::abs_path($tmpdir) . "/tempmod";
+    my ($t, $victim) = ("$dir/work/t", "$dir/victim");
+    mkdir($_) or die $! foreach ($dir, "$dir/temp", "$dir/work", $victim);
+    Cf::RealWriteFile("$dir/temp/cf.pl",
+        Cf::RawReadFile(dirname($0) . "/../lib/cf/temp/cf.pl"));
+
+    # Replace the clock, as it is not possible to set the ctime of a file. Also allows to
+    # do something just before a directory is entered.
+    my ($later, $before_chdir) = (0, undef);
+    {
+        no strict 'refs';
+        no warnings 'once';
+        *{"Cf::Module::temp::time"} = sub () { return CORE::time() + $later };
+        *{"Cf::Module::temp::chdir"} = sub {
+            $before_chdir->($_[0]) if $before_chdir;
+            return CORE::chdir($_[0]);
+        };
+    }
+    my $day = 24 * 60 * 60;
+    my $run = sub {
+        my ($op, $dirs, $more) = @_;
+        die "test bug: maint outside of $dir: $dirs"
+            if $op eq "maint" && grep { $_ ne "" && index($_, "$dir/") != 0 } split(':', $dirs);
+        Cf::RealWriteFile("$dir/temp/site.ini", "dirs=$dirs\n" . ($more // ""));
+        open(my $saved, ">&", \*STDERR) or die $!;
+        open(STDERR, ">", "$dir/messages") or die $!;
+        eval { Cf::LoadPerlMod("$dir/temp/cf.pl")->call($op) };
+        my $err = $@;
+        open(STDERR, ">&", $saved) or die $!;
+        return $err;
+    };
+    my $setup = sub {
+        Cf::RealRemoveTree($t) if -e $t;
+        mkdir($_) or die $! foreach ($t, "$t/sub", "$t/sub/deep", "$t/empty");
+        Cf::RealWriteFile($_, "x") foreach ("$t/old", "$t/.hidden", "$t/a b\$(c)", "$t/keep.lock",
+            "$t/sub/deep/old", "$t/read", "$t/written", "$victim/precious");
+        symlink($victim, "$t/link") or die $!;
+        system("mkfifo", "$t/pipe") == 0 or die "mkfifo failed";
+        my $now = CORE::time();
+        utime($now + 11 * $day, $now, "$t/read") or die $!;
+        utime($now, $now + 11 * $day, "$t/written") or die $!;
+    };
+    my $files = sub {
+        my @found = grep { -l $_ || !-d $_ } split("\n", `find '$t'`);
+        return join(" ", sort map { substr($_, length($t) + 1) } @found);
+    };
+    my $cwd = Cwd::getcwd();
+
+    # Refused settings
+    is(join(" ", grep { $run->("configure", "$t:$_") !~ /^temp: (bad directory|refusing)/ }
+        "/", "//", "/home", "/var/", "/etc/x", "/usr/local/tmp", "/lib64/x", "tmp", "./x",
+        "/tmp/..", "/tmp/../etc", "/var/tmp/./x"), "", "temp: dangerous directories are refused");
+    is(join("", map { $run->("configure", $_) } "", $t, "$t/", "/tmp", "/var/tmp:$t"), "",
+        "temp: other directories are not");
+    is(join(" ", grep { $run->("configure", $t, "days=$_\n") !~ /^temp: bad value for days/ }
+        "0", "0.0", "-1", "x", "1x", "", "1e9"), "", "temp: bad ages are refused");
+
+    $setup->();
+    my $all = $files->();
+    is($run->("maint", $t) . $files->(), $all, "temp: new files are kept");
+    utime(1, 1, "$t/old") or die $!;
+    is($run->("maint", $t) . $files->(), $all,
+        "temp: file with old times that was just put there is kept");
+
+    $later = 11 * $day;
+    is($run->("maint", "") . $files->(), $all, "temp: nothing is removed without a setting");
+    is($run->("maint", $t, "days=12") . $files->(), $all, "temp: setting days is used");
+    like($run->("maint", $t, "days=0"), qr/^temp: bad value for days/, "temp: maint checks settings too");
+    is($files->(), $all, "temp: and removes nothing then");
+    is($run->("configure", $t) . $files->(), $all, "temp: configure removes nothing");
+    Cf::SetFlags('DRYRUN=1', 'INFORM=1');
+    my $before = Cf::ChangeCount();
+    is($run->("maint", $t) . $files->(), $all, "temp: dry run removes nothing");
+    Cf::SetFlags('DRYRUN=0', 'INFORM=0');
+    is(Cf::ChangeCount() - $before, 6, "temp: dry run counts what would be removed");
+    like(Cf::RawReadFile("$dir/messages"), qr{^:info:removing \Q$t/sub/deep/old\E$}m,
+        "temp: files are reported");
+
+    is($run->("maint", "$dir/nosuch::$t/", "exclude=*.lock:nothing*") . $files->(),
+        "keep.lock pipe read written",
+        "temp: old files are removed, but not excluded or recent ones, or pipes");
+    ok(-d "$t/empty" && -d "$t/sub/deep", "temp: directories are kept");
+    ok(-f "$victim/precious", "temp: links are not followed");
+    is(Cwd::getcwd(), $cwd, "temp: current directory is restored");
+    $setup->();
+    $run->("maint", $t, "exclude=sub");
+    is($files->(), "pipe read sub/deep/old written", "temp: excluded directory is skipped");
+
+    # The attack: replace a directory after it was looked at
+    $setup->();
+    Cf::RealWriteFile("$victim/old", "x");
+    $before_chdir = sub {
+        return if ref($_[0]) || $_[0] ne "sub";
+        rename("$t/sub", "$t/moved") or die $!;
+        symlink($victim, "$t/sub") or die $!;
+        $before_chdir = undef;
+    };
+    my $err = $run->("maint", $t);
+    ok(-f "$victim/precious" && -f "$victim/old", "temp: directory replaced by a link is left alone");
+    is($err, "temp: could not clean up everything\n", "temp: that is a failure");
+    like(Cf::RawReadFile("$dir/messages"), qr{^:error:temp: \Q$t/sub\E was replaced}m,
+        "temp: and is reported");
+    is($files->(), "moved/deep/old pipe read sub written", "temp: other files are still removed");
+    is(Cwd::getcwd(), $cwd, "temp: current directory is restored after errors");
+
+    $setup->();
+    symlink("$dir/work", "$dir/alias") or die $!;
+    $run->("maint", "$dir/alias/t");
+    like(Cf::RawReadFile("$dir/messages"), qr{alias/t is really \Q$t\E - use that instead},
+        "temp: directory behind a link is refused");
+    is($files->(), $all, "temp: and nothing is removed there");
 }

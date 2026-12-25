@@ -49,7 +49,7 @@ Operations of a module are run as `cf MODULE:OPERATION`, for example
 
 `cf all` configures all modules set up for the host. `cf maint` runs their periodic
 maintenance, for modules that have a `maint` operation. With a `[package]` section, that
-updates all packages.
+updates all packages. The `temp` module removes old files from directories you list.
 
 `cf helpcommands` lists the commands, `cf helpmodules` the modules, and `cf man`
 shows the manual. Use `-n` for a dry run and `-I` to see what changes.
@@ -79,6 +79,7 @@ cf/
     brew/           Homebrew package module (macOS)
     package/        Package dispatcher (yumpkg, aptpkg, or brew)
     sysvinit/       SysV init service control + init-template
+    temp/           Removal of old temporary files
     yumpkg/         yum/dnf package module (RHEL/CentOS/Fedora)
 docs/
     config-format.md    Configuration file formats

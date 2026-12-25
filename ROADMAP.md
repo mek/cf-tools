@@ -131,7 +131,7 @@ to aptpkg/yumpkg, module loader code path verified. Remaining:
 Modules and operations for `cf maint`:
 
 - [x] `package:maint` — update packages
-- [ ] `temp` module — remove old temporary files
+- [x] `temp` module — remove old temporary files
 
 ## Stream 4: Build engine replacement
 

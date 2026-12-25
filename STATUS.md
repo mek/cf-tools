@@ -4,9 +4,38 @@ Last updated: 2026-12-25
 
 ---
 
-## New command: cf maint (2026-12-25) — latest unit
+## Maintenance: package updates and temporary files (2026-12-25) — latest unit
 
-**Authorization:** principal asked for it. One local commit on `dev`, not pushed.
+**Authorization:** principal approved both, the container test below as an exception to
+`AGENTS.md`, and pushing if it passes. One commit each on `dev`.
+
+- **`package:maint`** updates installed packages. Setting `updates`: `all` (default),
+  `security` (`yumpkg` only) or `none`. The real modules have a new operation `upgrade`,
+  but no `maint`, so a host that uses both is updated once.
+- **New module `temp`** removes old files from listed directories. It does not follow
+  links, also not if a directory is replaced by one while it runs. It does not use
+  `tidy`, which goes by path and keeps a backup of everything it removes.
+
+**Evidence:** `perl -I. test-cf` 591 ok, 0 failures; `sh test-rel` 41 passed;
+`perl -wc cf/bin/cf` 0 warnings. Without the check for replaced directories three of the
+tests fail. `cf maint` with a real `[temp]` section was run on scratch files.
+
+**Real updates** in temporary containers of Fedora 44, AlmaLinux 9.9 and Ubuntu 22.04, as
+root, with updates pending: `cf maint` installed all of them, and repeating it changed
+nothing. `none`, wrong values and dry runs changed nothing. `security` installed all
+security updates and left others on Fedora and AlmaLinux, and is refused on Ubuntu. There, a
+changed configuration file was kept. The test suites pass as root on all three. The
+`account` module was replaced by an empty one.
+
+**Not verified:** AIDE, RHEL and Rocky Linux, `brew`, macOS and BSD.
+
+**Next (proposed):** the known issues in `ROADMAP.md`.
+
+---
+
+## New command: cf maint (2026-12-25)
+
+**Authorization:** principal asked for it. One commit on `dev`, pushed with approval.
 
 **Done:** `cf maint` runs the `maint` operation of every module set up for the host that
 has one, as `cf all` does for `configure`. Both use the same lock. `maint` needs no
@@ -16,10 +45,7 @@ registration. Script modules are skipped.
 old code, the others confirm existing behavior. `sh test-rel` 41 passed. `perl -wc cf/bin/cf`
 0 warnings.
 
-**Not done:** no module has a `maint` yet, so the command does nothing without external
-modules.
-
-**Next (proposed):** `package:maint` and a `temp` module, see Stream 3 in `ROADMAP.md`.
+**Next:** `package:maint` and a `temp` module, done in the unit above.
 
 ---
 
