@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 500;
+use Test::More tests => 515;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2639,4 +2639,66 @@ EOF
     $out = $run->("initshellmodule", "$dir/s/configure");
     ok($out =~ /key='value'/ && $out !~ /:warn:/,
         "script module: output of initshellmodule is not disturbed") or diag($out);
+}
+
+# --- modules can't see variables of the engine ---
+{
+    my $dir = "$tmpdir/modscope";
+    mkdir($_) or die $! foreach ($dir, "$dir/PERHOST", "$dir/m", "$dir/old", "$dir/dry");
+    Cf::RealWriteFile("$dir/PERHOST/h.ini", "");
+    Cf::RealWriteFile("$dir/m/site.ini", "key=it's");
+    Cf::RealWriteFile("$dir/old/site.ini", "key=value");
+    my $load = sub {
+        my ($path, $code) = @_;
+        Cf::RealWriteFile("$dir/$path", $code);
+        return eval { Cf::LoadPerlMod("$dir/$path") };
+    };
+
+    # The worst case: a module that turns off dry run by accident
+    Cf::RealWriteFile("$dir/dry/cf.pl",
+        "sub configure { \$update = 1; writefile('$dir/written', 'x') }");
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    my $out = do {
+        local %ENV = (%ENV, CF_PATH => $dir, CF_HOST => "h",
+            CF_VARDIR => "$dir/var", CF_FLAGS => "");
+        delete $ENV{CF_SESSION};
+        `$^X $cf -n require dry 2>&1`;
+    };
+    ok($? != 0 && $out =~ /while loading .*dry\/cf\.pl.*Global symbol "\$update"/s
+        && !-e "$dir/written", "module scope: dry run can't be turned off") or diag($out);
+
+    # Variables of the whole engine, and of the function that loads modules
+    foreach my $var ('%flags', '$vardir', '@cfpath', '$change_count', '%modules',
+            '$scriptdir', '$script', '%vars') {
+        $load->("m/cf.pl", "sub configure { return $var }");
+        like($@, qr/Global symbol "\Q$var\E" requires/, "module scope: $var is not visible");
+    }
+
+    # What should work
+    my $mod = $load->("m/cf.pl", <<'EOF');
+my $update = "mine"; my %flags = (DRYRUN => 5);
+my $args = scalar(@_);
+sub own { $update .= "!"; return "$update $flags{DRYRUN}" }
+sub this { return "$this_vars->{key} $this_dir " . ref($this_svc) . " $args" }
+EOF
+    is($@ || $mod->call("own"), "mine! 5", "module scope: own variables may have the same names");
+    my $file = "$dir/after";
+    writefile($file, "x");
+    ok(-f $file && $ENV{CF_FLAGS} !~ /DRYRUN/, "module scope: engine is not affected by them");
+    is(eval { $mod->call("this") }, "it's " . Cwd::abs_path($dir) . "/m Cf::ModuleWrap 0",
+        "module scope: this_vars, this_dir and this_svc are set");
+
+    $mod = $load->("old/configure.pl", 'sub get { return "$key $this_vars->{key}" }');
+    is($@ || $mod->call("get"), "value value", "module scope: settings of old-style modules are set");
+    $load->("old/configure.pl", 'sub get { return $vardir }');
+    like($@, qr/Global symbol "\$vardir"/, "module scope: old-style modules are restricted too");
+
+    # Our own modules. Compiled only: nothing after the return is executed.
+    my @bad = ();
+    foreach my $path (glob(dirname($0) . "/../lib/cf/*/cf.pl")) {
+        my $err = Cf::EvalModule("package ScopeTest; use strict; BEGIN { import Cf; }"
+            . 'my ($this_svc, $this_dir, $this_vars); return 1; ' . Cf::RawReadFile($path));
+        push(@bad, "$path: $err") if $err;
+    }
+    is("@bad", "", "module scope: all modules here compile");
 }

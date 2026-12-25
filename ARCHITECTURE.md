@@ -57,12 +57,13 @@ Three loading styles, checked in order by `GetModule()`:
 package Cf::Module::$name;
 use strict;
 BEGIN { import Cf; }
-my $this_svc = $module;
-my $this_dir = $dir;
-my $this_vars = \%vars;
+my ($this_svc, $this_dir, $this_vars) = splice(@_, 0, 3);
 # ... (old style: interpolated variable definitions) ...
 # ... (module source code) ...
 ```
+
+`EvalModule()` evaluates this. It is above all variables of the engine in `cf/bin/cf`, so
+that modules can't see them.
 
 The entire fragment is `eval`'d. Modules share the `Cf` package's exported
 functions (`file`, `copy`, `run`, `directory`, etc.).

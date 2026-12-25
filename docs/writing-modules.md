@@ -83,8 +83,8 @@ All functions listed under "Helper functions" are imported. Things to know:
 
 - Code outside any function runs whenever the module is loaded, even for
   `helpmodcommands` or a dry run. Only read settings there.
-- Always declare variables with `my`. A misspelled name that matches one of the
-  engine's own variables is not reported (engine issue C in `ROADMAP.md`).
+- Always declare variables with `my`. Otherwise the module fails to load. Variables of
+  the engine are not visible.
 - The module name becomes part of a package name, so use only letters, digits and
   underscores. Script modules may also have hyphens, but their operations can't be
   called as `cf NAME:OPERATION` then, only configured.

@@ -225,6 +225,9 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - **Script modules are deprecated**: modules that are a `configure` script make changes by
   running `cf` commands, and `cf` should not run itself. They still work, with a
   warning. Use a Perl module, which can call the same functions directly.
+- **Modules could change variables of the engine** (`cf/bin/cf`): using one of the same name
+  without `my`, such as `$update`, could even turn off a dry run. Modules can't see them
+  any more. **Incompatible:** a module that uses one, on purpose or not, fails to load.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

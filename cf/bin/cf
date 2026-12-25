@@ -69,6 +69,16 @@ use strict;
 #----------------------------------------------------------------------
 package Cf;
 
+# Usage: EvalModule(CODE, ARG ..)
+# Evaluate code of a module, which gets the other arguments in @_. Returns error
+# message, if any. The code can see all lexical ("my") variables that are visible
+# here. So this must stay above all of them, and must not have any itself.
+
+sub EvalModule {
+    eval shift(@_);
+    return $@;
+}
+
 my $scriptdir;
 BEGIN {
     # Add script's directory to module search path and PATH
@@ -821,17 +831,14 @@ sub LoadPerlMod($) {
             }
         }
     }
-    eval "package $package;"
+    my $err = EvalModule("package $package;"
 	. 'use strict;'
 	. 'BEGIN { import Cf; }'
-	. 'my $this_svc = $module;'
-	. 'my $this_dir = $dir;'
-	. 'my $this_vars = \%vars;'
+	. 'my ($this_svc, $this_dir, $this_vars) = splice(@_, 0, 3);'
 	. $global_defs
-	. Cf::ReadFile($script);
-    if (my $err = $@) {
-	die "while loading $script: $@";
-    }
+	. Cf::ReadFile($script),
+	$module, $dir, \%vars);
+    die "while loading $script: $err" if $err;
     return $module;
 }
 

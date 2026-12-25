@@ -4,10 +4,28 @@ Last updated: 2026-12-25
 
 ---
 
-## No shell, script modules deprecated (2026-12-25) — latest unit
+## Modules can't see engine variables (2026-12-25) — latest unit
+
+**Authorization:** principal approved fixing engine issue C with regression tests. One
+local commit on `dev`, not pushed.
+
+**Done:** a module that used an engine variable, such as `$update`, without declaring its
+own changed the state of the engine. That could turn off a dry run. Such a module now
+fails to load. None of the modules here does this.
+
+**Evidence:** `perl -I. test-cf` 515 ok, 0 failures; the new tests against the old
+code: 10 failures,
+and the last one can't run there. `sh test-rel` 41 passed; `perl -wc cf/bin/cf` 0 warnings. All six
+modules compile without the engine's variables.
+
+**Next (proposed):** principal decisions D1-D7, or the known issues in `ROADMAP.md`.
+
+---
+
+## No shell, script modules deprecated (2026-12-25)
 
 **Authorization:** principal approved both changes with regression tests, and decided
-that `cf` should not run `cf` commands. One local commit each on `dev`, not pushed.
+that `cf` should not run `cf` commands. One commit each on `dev`, pushed with approval.
 
 **Done:**
 - `read_command` and `run` never use a shell (engine issue B, also known as E2).
