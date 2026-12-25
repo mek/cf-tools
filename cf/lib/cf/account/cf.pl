@@ -108,11 +108,13 @@ sub adduser {
     my ($o, $name) = get_options(\%user_opts, @_);
     AddUser($name, $o);
 }
+null_op('adduser', 'create or update a user');
 
 sub loaduser {
     my ($o, $name) = get_options({}, @_);
     AddDefinedUser($name, $o);
 }
+null_op('loaduser', 'create or update a user from its definition');
 
 sub GetGroupIdFromName ($) {
     my ($gname) = @_;
@@ -349,11 +351,13 @@ sub addgroup {
     my ($o, $name) = get_options(\%group_opts, @_);
     AddGroup($name, $o);
 }
+null_op('addgroup', 'create or update a group');
 
 sub loadgroup {
     my ($o, $name) = get_options({}, @_);
     AddDefinedGroup($name, $o);
 }
+null_op('loadgroup', 'create or update a group from its definition');
 
 sub AddGroup($;$) {
     my ($name, $optref) = @_;

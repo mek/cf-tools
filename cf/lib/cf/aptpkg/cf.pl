@@ -66,6 +66,7 @@ sub install {
     }
 
 }
+null_op('install', 'install packages');
 
 sub remove {
     my ($o, @packages) = get_options({}, @_);
@@ -73,6 +74,7 @@ sub remove {
     return unless scalar(@to_remove);
     install('--', @to_remove);
 }
+null_op('remove', 'remove packages');
 
 sub configure {
     my ($o) = get_options({}, @_);

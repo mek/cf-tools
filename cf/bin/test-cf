@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 414;
+use Test::More tests => 436;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2164,6 +2164,7 @@ boolean_op('yes');
 sub no { return 0 }
 boolean_op('no');
 sub fail { die "own error\n" }
+null_op('fail');
 sub proto($) { return "proto $_[0]\n" }
 string_op('proto');
 *alias = \&hi;
@@ -2248,4 +2249,68 @@ EOF
     }
     my $out = $run->("helpmodcommands", "../evil");
     ok($? != 0 && $out !~ /loaded/i, "module path: helpmodcommands refuses it too");
+}
+
+# --- MODULE:FUNCTION: only registered operations on the command line ---
+{
+    my $dir = "$tmpdir/modops";
+    mkdir($_) or die $! foreach ($dir, "$dir/PERHOST", "$dir/m", "$dir/other");
+    Cf::RealWriteFile("$dir/PERHOST/h.ini", "");
+    Cf::RealWriteFile("$dir/m/cf.pl", <<'EOF');
+sub configure { print "configured\n" }
+sub install { print "installing @_\n" }
+null_op('install', 'install packages');
+sub helper { print "HELPER\n" }
+sub disable { return "own disable\n" }
+string_op('disable');
+EOF
+    Cf::RealWriteFile("$dir/other/cf.pl",
+        'sub go { get_module("m")->helper(); call_module("m", "helper") } null_op("go");');
+
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    my $run = sub {
+        local %ENV = (%ENV, CF_PATH => $dir, CF_HOST => "h",
+            CF_VARDIR => "$dir/var", CF_FLAGS => "");
+        delete $ENV{CF_SESSION};
+        return scalar(`$^X $cf @_ 2>&1`);
+    };
+    is($run->("m:install", "curl"), "installing curl\n", "operations: registered one runs");
+    is($run->("m:configure"), "configured\n", "operations: configure needs no registration");
+    is($run->("m:disable"), "own disable\n", "operations: may share the name of an engine function");
+    my $out = $run->("m:helper");
+    ok($? != 0 && $out =~ /unknown operation: m:helper\n.*helpmodcommands m/ && $out !~ /HELPER/,
+        "operations: unregistered function is refused, with a hint") or diag($out);
+    is($run->("other:go"), "HELPER\nHELPER\n", "operations: modules can still call it");
+    is($run->("helpmodcommands", "m"),
+        "configure - setup this module on host\ndisable - \ninstall - install packages\n",
+        "operations: list shows what can be run");
+
+    # Modules can't reach engine functions through each other
+    {
+        my $mod = eval { Cf::LoadPerlMod("$dir/m/cf.pl") };
+        foreach my $name ("run", "helper();die", "nosuch") {
+            eval { $mod->call($name, "true") };
+            is($@, "unknown operation: m:$name\n", "operations: call('$name') is refused");
+        }
+    }
+
+    # Operations of our own modules. Read from the source, as most of them
+    # must not be run (see AGENTS.md).
+    my %expected = (
+        account => "addgroup adduser changeids loadgroup loaduser makepass",
+        aptpkg => "install is_installed remove",
+        brew => "install is_installed remove",
+        package => "install is_installed remove",
+        sysvinit => "disable enable graceful reload restart start status stop",
+        yumpkg => "install is_installed remove",
+    );
+    my $libdir = dirname($0) . "/../lib/cf";
+    is(join(" ", sort grep { -f "$libdir/$_/cf.pl" } Cf::ReadDir($libdir)),
+        join(" ", sort keys %expected), "operations: all modules are checked");
+    foreach my $module (sort keys %expected) {
+        my $source = Cf::RawReadFile("$libdir/$module/cf.pl");
+        my @ops = ($source =~ /^(?:null|string|boolean)_op\('(\w+)'/mg);
+        is(join(" ", sort @ops), $expected{$module}, "operations: $module registers its operations");
+        is(join(" ", grep { $source !~ /^sub $_\b/m } @ops), "", "operations: $module defines them");
+    }
 }

@@ -25,11 +25,13 @@ sub install {
     my ($o, @packages) = get_options({}, @_);
     $svc_realpkg->install(@packages);
 }
+null_op('install', 'install packages');
 
 sub remove {
     my ($o, @packages) = get_options({}, @_);
     $svc_realpkg->remove(@packages);
 }
+null_op('remove', 'remove packages');
 
 sub configure {
     my ($o) = get_options({}, @_);

@@ -199,6 +199,11 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   accepted now. This also applies to `call_module` and `$module->operation()`.
 - **Module names could be paths** (`cf/bin/cf`): `cf require ../dir` loaded and ran Perl
   code from outside the module directories. Names with a `/` are refused now.
+- **`cf MODULE:FUNCTION` runs only operations** (`cf/bin/cf`): those shown by `cf
+  helpmodcommands MODULE`, and no longer internal functions of a module.
+  **Incompatible:** a module must register its operations with `string_op`,
+  `boolean_op` or `null_op`, except `configure`. All modules here do so now, which
+  also completes their lists. Calls between modules are not affected.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

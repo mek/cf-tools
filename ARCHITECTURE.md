@@ -122,8 +122,8 @@ once per day via `$vardir/session.cleanup`).
   exported functions with purely lower case names, plus `all` and `man`, are
   commands; `cf helpcommands` lists them all. Other functions in the package,
   such as those imported from Perl modules, are refused.
-- `cf <module>:<function> [args]` — module method, dispatched via
-  `Cf::CallModule($module, $function, @args)`
+- `cf <module>:<operation> [args]` — operation registered by the module, dispatched
+  via `Cf::CallModule($module, $function, @args)`. Other functions are refused
 - Command aliases: `write`→`writefile`, `link`→`makelink`,
   `require`→`requiremodule`, `directories`→`directory`
 

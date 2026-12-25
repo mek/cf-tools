@@ -44,6 +44,9 @@ CF_VARDIR="$SCRATCH/vardir" CF_PATH="$SCRATCH/inputs" \
 rm -rf "$SCRATCH"
 ```
 
+Operations of a module are run as `cf MODULE:OPERATION`, for example
+`cf brew:install curl`. `cf helpmodcommands MODULE` lists them.
+
 `cf helpcommands` lists the commands, `cf helpmodules` the modules, and `cf man`
 shows the manual. Use `-n` for a dry run and `-I` to see what changes.
 

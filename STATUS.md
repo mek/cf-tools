@@ -4,7 +4,27 @@ Last updated: 2026-12-25
 
 ---
 
-## cf MODULE:FUNCTION (2026-12-25) — latest unit
+## Module names and operations (2026-12-25) — latest unit
+
+**Authorization:** principal approved refusing paths as module names, and asked that
+only things like `cf brew:install curl` can be run. The second was taken to mean:
+only operations that a module registers. One local commit each on `dev`, not pushed;
+nor is the commit of the unit below.
+
+**Incompatible:** external modules must register operations that are used from the
+command line. Modules in subdirectories (`cf require dir/module`) no longer load.
+
+**Evidence:** `perl -I. test-cf` 436 ok, 0 failures; the new tests against the old
+code: 17 failures. `sh test-rel` 41 passed; `perl -wc cf/bin/cf` 0 warnings.
+
+**Not verified:** the operations of `account`, `aptpkg`, `yumpkg`, `sysvinit` and `brew`
+were not run. That they are registered is checked in their source.
+
+**Next (proposed):** choose from the known issues in `ROADMAP.md`.
+
+---
+
+## cf MODULE:FUNCTION (2026-12-25)
 
 **Authorization:** principal approved the fix with regression tests. One local
 commit on `dev`, not pushed.

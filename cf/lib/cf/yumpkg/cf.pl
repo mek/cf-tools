@@ -166,6 +166,7 @@ sub install {
     $this_svc->require();
     RealInstall(@_);
 }
+null_op('install', 'install packages');
 
 sub remove {
     my ($o, @packages) = get_options({}, @_);
@@ -173,6 +174,7 @@ sub remove {
     return unless scalar(@to_remove);
     RealInstall('--', @to_remove);
 }
+null_op('remove', 'remove packages');
 
 sub configure {
     $svc_account->require();

@@ -4077,6 +4077,15 @@ sub Main() {
 	my $module = $1;
 	my $function = $2;
 
+	# Only run what helpmodcommands lists, not internal functions. Script
+	# modules decide for themselves what they accept.
+	GetSession();
+	if (GetModule($module)->isa('Cf::ModuleWrap')) {
+	    my %ops = GetModuleOps($module);
+	    die "unknown operation: $module:$function\n"
+		    . "  run 'cf helpmodcommands $module' for a list\n"
+		    unless exists $ops{$function};
+	}
 	$rv = Cf::CallModule($module, $function, @args);
     } else {
 	Usage(1, "$0: bad command: $cmd");
@@ -4492,7 +4501,8 @@ cf [I<options>] I<cf-command> [I<comand-options>] [I<arg> ..]
    warning message ..		Log warning message.
    write file content		Write specified data to file
 
-   module:function arg ..	call extension module
+   module:operation arg ..	Run operation of a module, for example:
+				cf brew:install curl
 
  Command Options:
     --changetype

@@ -52,17 +52,20 @@ sub graceful {
 
     run($script, "graceful");
 }
+null_op('graceful', 'restart a service gracefully');
 
 
 sub reload {
     my ($o, $service) = get_options({}, @_);
     resomething($service, "reload");
 }
+null_op('reload', 'reload a service');
 
 sub restart {
     my ($o, $service) = get_options({}, @_);
     resomething($service, "restart");
 }
+null_op('restart', 'restart a service');
 
 
 sub start {
@@ -74,6 +77,7 @@ sub start {
     run($script, "start");
     die "can't start $service\n" if ($rh && !get_status($script));
 }
+null_op('start', 'start a service');
 
 sub stop {
     my ($o, $service) = get_options({}, @_);
@@ -84,6 +88,7 @@ sub stop {
     eval { run($script, "stop"); };
     die "can't stop $service\n" if ($rh && get_status($script));
 }
+null_op('stop', 'stop a service');
 
 sub status {
     my ($o, $service) = get_options({}, @_);
@@ -118,6 +123,7 @@ sub disable {
 	eval { run($script, 'stop'); } if (changes() != $prelink);
     }
 }
+null_op('disable', 'stop a service and disable it at boot');
 
 # Enable daemon at system boot, and make sure it is running right now.
 my %enable_opts = (
@@ -207,6 +213,7 @@ sub enable {
 	}
     }
 }
+null_op('enable', 'start a service and enable it at boot');
 
 
 #--------

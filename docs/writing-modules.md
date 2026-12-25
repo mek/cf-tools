@@ -91,16 +91,18 @@ All functions listed under "Helper functions" are imported. Things to know:
 
 ### Registering operations
 
-Any function the module defines can be called as `cf <module>:<function>`, including
-ones meant to be private. Imported functions, such as `run`, can't. Registering a
-function says what happens to its result, and gives it a description for
-`helpmodcommands`:
+A function must be registered to be called as `cf <module>:<operation>`, as in
+`cf brew:install curl`. This also says what happens to its result, and gives it a
+description for `helpmodcommands`. Only `configure` needs no registration.
 
 | Declaration | On the command line |
 |---|---|
 | `string_op('name', 'brief')` | Result is printed, with no newline added |
 | `boolean_op('name', 'brief')` | Exit status 0 if true, 1 if false |
-| `null_op('name', 'brief')`, or none | Result is ignored |
+| `null_op('name', 'brief')` | Result is ignored |
+
+Other modules can call any function that the module defines, registered or not, but
+none that it only imported.
 
 To report failure, `die` with a message ending in a newline.
 

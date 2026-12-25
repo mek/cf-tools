@@ -55,6 +55,7 @@ cd cf/bin && prove -I. test-cf
 - `yumpkg` helpers — installed packages and groups, and group commands, with sample
   output of yum, dnf4 and dnf5 (no real commands are run)
 - Module names — paths are refused
+- Module operations — only registered ones run, and each module registers its own
 - `MODULE:FUNCTION` — results, and refusal of code and imported functions
 - Host file — section names, valid and malformed
 - Logging — info log, session ID, undo log
@@ -98,7 +99,7 @@ If `File::Temp` is unavailable, the test script fails at compile time.
 ## Current baseline (2026-12-25, Perl 5.42.3, Fedora 44)
 
 ```
-414 tests, 414 ok, 0 failures
+436 tests, 436 ok, 0 failures
 17 skips: 4 "not root", 5 "no File::chmod", 7 "no String::CRC::Cksum",
           1 "not a debian platform"
 ```
