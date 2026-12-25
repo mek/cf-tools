@@ -9,7 +9,7 @@ services, and user accounts through a modular extension system.
 - Not a replacement for cfengine, Puppet, Chef, or Ansible.
 - Not a build system. The `cfbuild`/`build.py` subsystem was removed; a
   replacement build engine is planned but not yet implemented.
-- Not Windows software. POSIX only: Linux, macOS, BSD.
+- Not Windows software. POSIX only: Linux and macOS, with BSD planned.
 
 ## Prerequisites
 
@@ -52,8 +52,8 @@ shows the manual. Use `-n` for a dry run and `-I` to see what changes.
 
 ## Platform support
 
-Developed and tested on Linux (Fedora). macOS and BSD code exists but is not
-tested. The `package` module supports RHEL, CentOS, Fedora, Debian, Ubuntu and
+Developed and tested on Linux (Fedora). The macOS code is not tested. BSD
+is planned, and some code for it exists. The `package` module supports RHEL, CentOS, Fedora, Debian, Ubuntu and
 macOS. Installing and removing has been tested on Fedora 44 and AlmaLinux 9.
 
 ## Tree layout

@@ -190,6 +190,17 @@ Using one is now an error when the module is loaded.
   They are deprecated and show a warning. Proposed: remove them, and
   `initshellmodule`, once no external modules need them.
 
+## Portability
+
+BSD support is planned. To keep that easy:
+
+- Keep what depends on the system in modules, and choose by `getos()`.
+- Use only options of commands that POSIX has, not those of GNU or Linux alone. Where that
+  is not possible, choose the command by system.
+- Don't depend on `/proc`, `/bin/bash`, or paths of one system.
+- Before claiming support: `getos()` names for BSD, a package module for `pkg`, service
+  control for `rc.d`, and a full test run there.
+
 ## Known issues (not yet fixed)
 
 Left over from the audit of 2026-12-25. Items marked † are from reading the code
@@ -223,7 +234,8 @@ and have not been reproduced.
 
 ## Open decisions (require principal)
 
-These are **not** resolved. Do not implement them without explicit sign-off.
+None at the moment: D1 to D7 are decided. New ones are added here, and must not be
+implemented without explicit sign-off.
 
 1. **License reconciliation** — Decided 2026-12-25: GPL version 2, or later, as the
    source headers say. `LICENSE` was replaced by the GPLv2 text. It had been GPLv3 since
@@ -237,9 +249,8 @@ These are **not** resolved. Do not implement them without explicit sign-off.
 
 4. **`$Id$` keywords** — Decided 2026-12-25: removed.
 
-5. **BSD targets** — Are BSD systems in scope alongside Linux and macOS?
-   Tradeoff: including BSD widens the test matrix; excluding it simplifies
-   the support surface.
+5. **BSD targets** — Decided 2026-12-25: planned for later, not supported yet. New code
+   should not make it harder, see "Portability" below.
 
 6. **PERHOST path layout** — Decided 2026-12-25: `PERHOST/<host>.ini` is the only
    layout. `<module>/PERHOST/<host>/host.ini` is no longer read.

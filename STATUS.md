@@ -4,7 +4,27 @@ Last updated: 2026-12-25
 
 ---
 
-## Decisions D4, D6 and D7 (2026-12-25) — latest unit
+## Decisions D1, D2, D3 and D5 (2026-12-25) — latest unit
+
+**Authorization:** principal decided all four. Three local commits on `dev`, not pushed;
+nor are the three of the unit below.
+
+- **D1:** GPL version 2 or later. `LICENSE` now has the GPLv2 text instead of GPLv3.
+- **D2:** the project goes its own way, and credits Martin Andrews in the README.
+- **D3:** the name stays `cf`.
+- **D5:** BSD is planned for later. `ROADMAP.md` lists how to keep that easy.
+
+**Evidence:** `LICENSE` is identical to `cf/bin/COPYING`. Documentation only, no code
+changed: `perl -I. test-cf` 521 ok, 0 failures; `sh test-rel` 41 passed.
+
+**To know:** Martin Andrews chose GPLv3 for the repository in 2016. The reasons why GPLv2
+or later still applies to the code are in `ROADMAP.md`. This is not legal advice.
+
+**Next (proposed):** known issues in `ROADMAP.md`, or a first release.
+
+---
+
+## Decisions D4, D6 and D7 (2026-12-25)
 
 **Authorization:** principal decided these as proposed. One local commit each on `dev`,
 not pushed.

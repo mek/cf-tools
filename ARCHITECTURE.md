@@ -25,11 +25,11 @@ module set shipped in `cf/lib/cf/`:
 
 | Module | Purpose | OS |
 |---|---|---|
-| `account` | User and group management | Linux, BSD |
+| `account` | User and group management | Linux (BSD code is untested) |
 | `aptpkg` | apt/dpkg package management | Debian/Ubuntu |
 | `brew` | Homebrew package management | macOS |
 | `package` | Dispatches to yumpkg/aptpkg/brew by OS | RHEL/CentOS/Fedora, Debian/Ubuntu, macOS |
-| `sysvinit` | SysV init service control | Linux, BSD |
+| `sysvinit` | SysV init service control | Linux (BSD code is untested) |
 | `yumpkg` | Package management with yum, dnf4 or dnf5 | RHEL/CentOS/Fedora |
 
 Three loading styles, checked in order by `GetModule()`:
