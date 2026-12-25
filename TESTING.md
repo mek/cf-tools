@@ -95,7 +95,7 @@ If `File::Temp` is unavailable, the test script fails at compile time.
 ## Current baseline (2026-12-25, Perl 5.42.3, Fedora 44)
 
 ```
-355 tests, 355 ok, 0 failures
+356 tests, 356 ok, 0 failures
 17 skips: 4 "not root", 5 "no File::chmod", 7 "no String::CRC::Cksum",
           1 "not a debian platform"
 ```

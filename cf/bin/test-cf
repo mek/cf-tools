@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 355;
+use Test::More tests => 356;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1877,7 +1877,7 @@ SCRIPT
     sub read_command {
         my $command = join(' ', @_);
         push(@commands, $command);
-        foreach my $key (keys %output) {
+        foreach my $key (sort { length($b) <=> length($a) } keys %output) {
             return $output{$key} if index($command, $key) >= 0;
         }
         die "unexpected command: $command\n";
@@ -1936,7 +1936,7 @@ Available Groups:
 Done
 EOF
     my @yum = ('7', 'yum --version' => "3.4.3\n  Installed: rpm-4.11.3\n",
-        'rpm -qa' => $rpm, 'yum -v grouplist' => $list);
+        'rpm -qa' => $rpm, 'yum -v grouplist hidden' => $list);
 
     $system->(@dnf5);
     $db->('rpmdb.sqlite', 'one');
@@ -1958,9 +1958,27 @@ EOF
     main::is(join(" ", eval { GroupCommand('install') }, eval { GroupCommand('remove') }),
         "groupinstall groupremove", "yumpkg: group commands for yum");
 
-    $system->(@yum, 'yum -v grouplist' => "Available Groups:\n   Milkymist (milkymist)\nDone\n");
+    $system->(@yum, 'yum -v grouplist hidden' => "Available Groups:\n   Milkymist (milkymist)\nDone\n");
     main::is($installed->('@milkymist', '@Milkymist'), "no no",
         "yumpkg: available groups don't count if none are installed");
+
+    # Output of dnf 4.14 on AlmaLinux 9, shortened. This group is hidden.
+    $system->('unknown', 'yum --version' => "4.14.0\n", 'rpm -qa' => $rpm,
+        'yum -v grouplist' => "Available Groups:\n   Backup Client (backup-client)\n",
+        'yum -v grouplist hidden' => <<'EOF');
+Loaded plugins: builddep, changelog, config-manager, copr
+YUM version: 4.14.0
+repo: using cache for: appstream
+Last metadata expiration check: 0:01:09 ago on Fri Dec 25 15:44:58 2026.
+Available Environment Groups:
+   Server with GUI (graphical-server-environment)
+Installed Groups:
+   FTP Server (ftp-server)
+Available Groups:
+   Backup Client (backup-client)
+EOF
+    main::is($installed->('@ftp-server', '@FTP Server', '@backup-client'),
+        "yes yes no", "yumpkg: installed groups with dnf4, including hidden ones");
 
     $system->('4', 'yum --version' => "2.4.3\n", 'rpm -qa' => $rpm,
         'yum grouplist' => "Installed Groups:\n   Editors\n   Tools (old)\nAvailable Groups:\n   Games\n");

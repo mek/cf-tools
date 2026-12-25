@@ -25,7 +25,7 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - `yumpkg` checks whether a group is installed whenever it is asked about one,
   not only if its own `required` setting has a group. Before, groups requested
   through `package` were installed again on each run, and never removed.
-  Environment groups are recognized too.
+  Environment groups and hidden groups are recognized too.
 - Documentation brought in line with the code. `docs/writing-modules.md` is now a
   complete guide. Added `CF_HOST`, the `cf-flags` file and all state files.
   Corrected: only a module's own `site.ini` is read, and `--include` and

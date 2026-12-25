@@ -7,7 +7,9 @@ Last updated: 2026-12-25
 ## M6: Fedora support (2026-12-25) — latest unit
 
 **Authorization:** principal chose to update `yumpkg` to handle both yum and dnf5,
-rather than add a separate module. One local commit on `dev`, not pushed.
+rather than add a separate module, and later approved running `yumpkg` in temporary
+Fedora and AlmaLinux containers, as an exception to `AGENTS.md`. Two local commits on
+`dev`, not pushed.
 Everything before it is on `origin/dev` (`7339440`, pushed with approval).
 
 | Change | Reason |
@@ -20,18 +22,25 @@ Everything before it is on `origin/dev` (`7339440`, pushed with approval).
 
 The last two also change behavior on RHEL and CentOS.
 
-**Evidence:** `perl -I. test-cf` 355 ok, 0 failures; the new tests against the old
-module: 22 failures, of which 7 only say that a helper does not exist yet.
+**Evidence:** `perl -I. test-cf` 356 ok, 0 failures; the first 20 new tests against the
+old module: 22 failures, with 3 changed tests, of which 7 only say that a helper does not exist yet.
 `sh test-rel` 41 passed; `perl -wc cf/bin/cf` 0 warnings. The query helpers gave
 right answers with the real `rpm` and dnf5 on Fedora 44, and parsed a real dnf4
 list.
 
-**Not verified:** installing or removing anything, as `AGENTS.md` prohibits running
-`yumpkg`. RHEL and CentOS: the yum 3 and CentOS 4 samples in the tests were written
-from knowledge of the format, not captured.
+**Container test:** Fedora 44 (dnf5 5.4.10) and AlmaLinux 9.9 (dnf 4.14), through
+`package`: install and remove of a package and a group, dry run, `required` with
+additions and removals, and repeated runs. Each step was compared with `rpm -q`. All
+correct, and repeated runs changed nothing. The first run found that dnf4 leaves
+hidden groups out of its list, so they were installed on every run and never
+removed. Fixed by asking for hidden groups, and tested again.
 
-**Next (proposed):** try `yumpkg` in a disposable Fedora and a RHEL-like container,
-if the principal permits running it there.
+**Not verified:** real RHEL or CentOS, and yum 3 or older. Those samples in the tests
+were written from knowledge of the format, not captured. That includes the `hidden`
+argument, which CentOS 5 may not have. The containers used an empty stand-in for the
+`account` module, and had no AIDE. `reltag` was not used.
+
+**Next (proposed):** decide which of the known issues in `ROADMAP.md` to fix.
 
 ---
 

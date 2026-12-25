@@ -75,12 +75,13 @@ and are explicitly marked.
 - [x] **M5:** Add functional tests for `package` dispatcher
 - [x] **M6:** `cf package:*` works with Fedora. `package` maps `fedora` and
   `redhat` to `yumpkg`, which now supports dnf5 as well as yum and dnf4, and
-  notices changes to all rpm database formats. Tests: 335 → 355. Installing and
-  removing has not been tried on a real system. Left over:
+  notices changes to all rpm database formats. Tests: 335 → 356. Installing and
+  removing packages and groups was tested in Fedora 44 and AlmaLinux 9
+  containers. Left over:
   - With `reltag` set, `yumpkg` writes `/etc/yum.conf` and
     `/etc/yum/pluginconf.d`. dnf5 has its settings in `/etc/dnf`.
-  - On AlmaLinux and Rocky `getos` reports `redhat` with version `unknown` (from
-    reading the code).
+  - On AlmaLinux and Rocky `getos` reports `redhat` with version `unknown`
+    (confirmed on AlmaLinux 9). `yumpkg` works anyway.
 
 ### Code quality — hygiene
 
@@ -224,7 +225,11 @@ and have not been reproduced.
 - `--help` exits with status 1.
 
 **Modules**
-- `yumpkg` writes a package list in a dry run,† escapes `reltag` once more for each
+- `yumpkg` saves a package list in a dry run. If its directory does not exist yet,
+  that shows a harmless "No such file or directory" instead.
+- `yumpkg` misses a change by another program in the same second as the previous
+  change, if it happens during one `cf` run.
+- `yumpkg` escapes `reltag` once more for each
   file it writes, and its `aidemgr` child can carry on as a second `cf` if it
   can't start.†
 - `sysvinit` names the runlevel 6 kill link with the start number.†

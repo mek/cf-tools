@@ -51,7 +51,7 @@ shows the manual. Use `-n` for a dry run and `-I` to see what changes.
 
 Developed and tested on Linux (Fedora). macOS and BSD code exists but is not
 tested. The `package` module supports RHEL, CentOS, Fedora, Debian, Ubuntu and
-macOS, but installing and removing packages has not been tested on Fedora.
+macOS. Installing and removing has been tested on Fedora 44 and AlmaLinux 9.
 
 ## Tree layout
 

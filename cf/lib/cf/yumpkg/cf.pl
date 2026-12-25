@@ -298,9 +298,9 @@ sub InstalledGroups {
     }
     # CentOS 4 yum doesn't have group aliases
     my $has_alias = ($major_ver ne '4');
-    my $verbose = $has_alias ? "-v " : "";
+    my $command = $has_alias ? "yum -v grouplist hidden" : "yum grouplist";
     return ParseGroupList(
-        read_command("LC_ALL=C yum ${verbose}grouplist 2>/dev/null"), $has_alias);
+        read_command("LC_ALL=C $command 2>/dev/null"), $has_alias);
 }
 
 # Parse the group list of dnf5, a table with columns: ID, Name, Installed
