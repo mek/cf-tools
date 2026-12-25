@@ -4,7 +4,33 @@ Last updated: 2026-12-25
 
 ---
 
-## run() fixes (2026-12-25) — latest unit
+## Command restriction (2026-12-25) — latest unit
+
+**Authorization:** principal explicitly approved this public interface change:
+`cf` accepts only its listed commands plus `all`, `man` and the aliases. One
+local commit on `dev`; not pushed.
+
+**Done:** commands are looked up by `CommandSub()` instead of evaluating any
+lower case name. `cf -n rmtree DIR` and other imported Perl functions are now
+refused. `cf helpcommands` lists exactly the accepted commands; 22 module-only
+functions that were listed but always rejected are no longer shown.
+
+**Evidence:** new tests against the old engine: 8 failures. With the change:
+`perl -I. test-cf` 298 ok, 0 failures; `sh test-rel` 41 passed;
+`perl -wc cf/bin/cf` 0 warnings.
+
+**Known limit, not changed:** the function part of `cf MODULE:FUNCTION` is
+still evaluated as Perl, so code can be placed there. This matters where users
+may run only certain `cf` commands, for example through `sudo`.
+
+**Next (proposed):** all critical and high audit findings are fixed. Remaining:
+medium findings (lock waiting always times out, stale `run -timeout` alarm,
+relative checksum cache paths, 100 KB `read_command` limit, MD5 `rcopy`, user
+name matching in `account`), then documentation, then M6 once rescoped.
+
+---
+
+## run() fixes (2026-12-25)
 
 **Authorization:** principal approved fixing both high-priority `run()` bugs
 from the audit, with regression tests. One local commit each on `dev`; not

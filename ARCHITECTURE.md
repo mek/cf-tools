@@ -113,8 +113,10 @@ once per day via `$vardir/session.cleanup`).
 
 `Main()` parses arguments and dispatches:
 
-- `cf <command> [args]` — built-in command, dispatched via
-  `eval "Cf::$cmd(\@args)"` for commands matching `/^[a-z]*$/`
+- `cf <command> [args]` — built-in command, looked up by `CommandSub()`. Only
+  exported functions with purely lower case names, plus `all` and `man`, are
+  commands; `cf helpcommands` lists them all. Other functions in the package,
+  such as those imported from Perl modules, are refused.
 - `cf <module>:<function> [args]` — module method, dispatched via
   `Cf::CallModule($module, $function, @args)`
 - Command aliases: `write`→`writefile`, `link`→`makelink`,

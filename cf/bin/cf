@@ -503,8 +503,7 @@ sub SetFlagsFromHash(%) {
 # Introspective help
 
 sub helpcommands {
-    foreach my $cmd (sort(@EXPORT)) {
-	$cmd =~ s/^&//;
+    foreach my $cmd (CommandNames()) {
 	print "  $cmd\n";
     }
 }
@@ -3968,6 +3967,29 @@ my %cmd_alias = (
     'directories' => 'directory',
 );
 
+# Commands that are not exported to modules.
+my %cli_only = ( 'all' => 1, 'man' => 1 );
+
+# Get names of all commands that can be used on the command line. Exported
+# functions whose name is not purely lower case letters are only for modules.
+sub CommandNames() {
+    my %names = (%cli_only, %cmd_alias);
+    foreach my $export (@EXPORT) {
+	$names{$1} = 1 if $export =~ /^&?([a-z]+)$/;
+    }
+    return sort(keys(%names));
+}
+
+# Get reference to the function for a command, or undef if there is no such
+# command. This must not find other functions in this package, such as those
+# imported from perl modules: they know nothing of dry run or logging.
+sub CommandSub($) {
+    my ($cmd) = @_;
+    return undef unless grep($_ eq $cmd, CommandNames());
+    $cmd = $cmd_alias{$cmd} if defined $cmd_alias{$cmd};
+    return Cf->can($cmd);
+}
+
 sub Main() {
     Usage(1) if ($ARGV[0] eq '-?' or $ARGV[0] eq '--help');
     my ($cmd, @args) = Cf::parse_args(@ARGV);
@@ -3983,9 +4005,9 @@ sub Main() {
 	# autogenerat this instead of using pod?
 	require Pod::Usage;
 	Pod::Usage::pod2usage(-exitstatus => 0, -verbose => 2)
-    } elsif ($cmd =~ /^[a-z]*$/) {
+    } elsif (my $command_sub = CommandSub($cmd)) {
 	# Built-in command
-	$rv = eval "Cf::$cmd(\@args)";
+	$rv = eval { $command_sub->(@args) };
 	if (my $err = $@) {
 	    die "$err\n";
 	}
@@ -4329,6 +4351,7 @@ cf [I<options>] I<cf-command> [I<comand-options>] [I<arg> ..]
     --help			Display this page
 
  Commands:
+   all				Configure all modules set up for this host
    changes [base-count]		get count of config changes performed so far
 				(since last count - or since session started if
 				no base count is provided)

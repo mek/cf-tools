@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 283;
+use Test::More tests => 298;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1512,4 +1512,67 @@ SCRIPT
             or diag($@);
         unlink($marker);
     }
+}
+
+# --- Only listed commands can be run from the command line ---
+{
+    my $dir = "$tmpdir/cli";
+    mkdir($dir) or die $!;
+    my $cf = Cf::AbsolutePath(dirname($0)."/cf");
+
+    # Run cf with its own state and a host that has no configuration, so that
+    # nothing on this machine gets configured. Returns exit status and output.
+    my $cli = sub {
+        my (@args) = @_;
+        local %ENV = (%ENV, CF_VARDIR => "$dir/var", CF_FLAGS => "",
+            CF_PATH => "$dir/inputs", CF_HOST => "cftest-no-such-host");
+        delete $ENV{CF_SESSION};
+        my $pid = open(my $fh, '-|');
+        die "can't fork: $!" unless defined $pid;
+        if ($pid == 0) {
+            open(STDERR, '>&', \*STDOUT);
+            exec($^X, $cf, @args);
+            POSIX::_exit(127);
+        }
+        my $out = join('', <$fh>);
+        close($fh);
+        return ($? >> 8, $out);
+    };
+
+    # Perl functions that cf imports for its own use, which ignore dry run
+    mkdir("$dir/keep") or die $!;
+    my ($rc, $out) = $cli->('-n', 'rmtree', "$dir/keep");
+    ok(-d "$dir/keep", "commands: dry run of rmtree removes nothing");
+    ok($rc != 0, "commands: rmtree is an error");
+    like($out, qr/bad command: rmtree/, "commands: rmtree is reported");
+    $cli->('mkpath', "$dir/made");
+    ok(!-e "$dir/made", "commands: mkpath is refused");
+
+    foreach my $bad ('', 'nosuchcommand', 'read_command') {
+        ($rc, $out) = $cli->($bad, 'true');
+        ok($rc != 0 && $out =~ /bad command/, "commands: '$bad' is refused");
+    }
+
+    ($rc, $out) = $cli->('helpcommands');
+    my @listed = split(' ', $out);
+    my %listed = map { $_ => 1 } @listed;
+    is($rc, 0, "commands: helpcommands works");
+    is_deeply([grep { !$listed{$_} } qw(all copy link man run tidy write)], [],
+        "commands: help lists commands, aliases, all and man");
+    is_deeply([grep { $listed{$_} } qw(rmtree basename read_command get_host)],
+        [], "commands: help lists nothing that is refused");
+    is_deeply([grep { !Cf::CommandSub($_) && $_ ne 'man' } @listed], [],
+        "commands: every listed command exists");
+
+    # Still working: plain command, alias, all, and module functions
+    ($rc) = $cli->('file', "$dir/f");
+    ok($rc == 0 && -f "$dir/f", "commands: file works");
+    ($rc) = $cli->('write', "$dir/w", "hi");
+    ok($rc == 0 && -f "$dir/w", "commands: alias works");
+    ($rc, $out) = $cli->('-n', 'all');
+    is($rc, 0, "commands: all works") or diag($out);
+    Cf::RealWriteFile("$dir/inputs/climod/cf.pl",
+        'sub hello { return "hello @_" } string_op("hello");');
+    ($rc, $out) = $cli->('climod:hello', 'x');
+    like($out, qr/hello x/, "commands: module function works");
 }

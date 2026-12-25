@@ -20,6 +20,13 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 
 ### Changed
 
+- **Only listed commands are accepted** (`cf/bin/cf`). **Breaking:** `cf` used
+  to run any lower case function in its package, including ones imported from
+  Perl such as `rmtree`, `mkpath` and `find`. Those ignore dry run, so
+  `cf -n rmtree DIR` really deleted `DIR`. They are now refused with "bad
+  command". `cf helpcommands` lists exactly what is accepted: it now includes
+  `all`, `man` and the aliases, and no longer shows 22 functions that are only
+  for modules and never worked as commands.
 - `cf/bin/cf` reduced from 4,576 to 4,286 lines (net -290) after Windows
   removal.
 - `perl -wc` warning count reduced from 23 to 21 (two "called too early"
