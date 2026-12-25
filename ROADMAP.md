@@ -230,8 +230,6 @@ and have not been reproduced.
   file it writes, and its `aidemgr` child can carry on as a second `cf` if it
   can't start.†
 - `sysvinit` names the runlevel 6 kill link with the start number.†
-- `aptpkg` keeps packages it removed in its list of installed ones until `cf` exits, so
-  installing one again in the same run does nothing.†
 
 **`rel`**
 - `rel sync` misses an edit that keeps the size and falls in the same second as

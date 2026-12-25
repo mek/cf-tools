@@ -114,7 +114,7 @@ RHEL or Fedora, `dnf install perl` installs all of them. `test-rel` needs `rsync
 ## Current baseline (2026-12-25, Perl 5.42.3, Fedora 44)
 
 ```
-591 tests, 591 ok, 0 failures
+595 tests, 595 ok, 0 failures
 18 skips: 4 "not root", 6 "no File::chmod", 7 "no String::CRC::Cksum",
           1 "not a debian platform"
 ```

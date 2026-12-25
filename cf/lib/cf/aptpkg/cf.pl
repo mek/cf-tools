@@ -52,6 +52,8 @@ sub install {
 	    foreach my $pkg (@wanted) {
 		$installed{PackageKey($pkg)} = 1;
 	    }
+	} else {
+	    $installed_mtime = -1;
 	}
     }
     if (scalar(@unwanted)) {
@@ -63,6 +65,8 @@ sub install {
 	    foreach my $pkg (@unwanted) {
 		delete $installed{PackageKey($pkg)};
 	    }
+	} else {
+	    $installed_mtime = -1;
 	}
     }
 
@@ -122,6 +126,8 @@ sub is_installed {
 
     my $dpkg_mtime =  fileinfo("$dpkgdir/status")->mtime;
     if ($installed_mtime != $dpkg_mtime) {
+	# Start over, so that removed packages are forgotten
+	%installed = ();
 	my $out = read_command('dpkg', '-l', '*');
 	foreach my $line (split("\n", $out)) {
 	    # Installed packages have status "ii"

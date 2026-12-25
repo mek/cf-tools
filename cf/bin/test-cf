@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 591;
+use Test::More tests => 595;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2605,12 +2605,17 @@ EOF
     use strict;
     our ($dpkgdir, $installed_mtime, %installed, @command) = ("/nonexistent", -1);
     our ($native_arch, @runs);
+    our ($updating, $removed) = (0, "none");
     sub get_options { return grep { $_ ne "--" } @_ }
     sub fileinfo { return Cf::fileinfo(@_) }
-    sub updating { return 0 }
-    sub run { push(@runs, "@_") }
+    sub updating { return $updating }
+    sub run {
+        push(@runs, "@_");
+        $removed = $2 if $updating && "@_" =~ /(remove|install) (\S+)$/ && $1 eq "remove";
+        $removed = "none" if $updating && "@_" =~ / install /;
+    }
     # From dpkg on Ubuntu 22.04, shortened
-    sub read_command { return "amd64\n" if "@_" eq "dpkg --print-architecture"; @command = @_; return <<'EOF' }
+    sub read_command { return "amd64\n" if "@_" eq "dpkg --print-architecture"; @command = @_; return join("", grep { !/^ii +$removed\b/ } split(/^/, <<'EOF')) }
 Desired=Unknown/Install/Remove/Purge/Hold
 | Status=Not/Inst/Conf-files/Unpacked/halF-conf/Half-inst/trig-aWait/Trig-pend
 |/ Err?=(none)/Reinst-required (Status,Err: uppercase=bad)
@@ -2640,6 +2645,15 @@ EOF
     main::is($runs[0], "apt-get -y --purge remove libc6",
         "aptpkg: package listed with its architecture is removed");
     main::ok(!is_installed("libc6") && !is_installed("libc6:amd64"), "aptpkg: dry run remembers the removal");
+
+    # Really changing packages
+    ($updating, $installed_mtime, @runs) = (1, -1);
+    main::ok(is_installed("libc6"), "aptpkg: installed before it is removed");
+    remove("libc6");
+    main::ok(!is_installed("libc6") && is_installed("adduser"), "aptpkg: removed package is forgotten");
+    install("libc6");
+    main::is($runs[-1], "apt-get -y install libc6", "aptpkg: removed package can be installed again");
+    main::ok(is_installed("libc6"), "aptpkg: and is installed then");
 }
 
 # --- script modules are deprecated ---

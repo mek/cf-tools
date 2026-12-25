@@ -254,6 +254,8 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   `aptpkg` and `brew` got an operation `upgrade`, which it uses.
 - **New module `temp`** (`cf/lib/cf/temp/cf.pl`): `cf maint` removes old files from the
   directories listed in its setting `dirs`. Nothing is listed by default.
+- **`aptpkg` did not notice removed packages** (`cf/lib/cf/aptpkg/cf.pl`) until the next
+  run, so installing one again in the same run did nothing.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,
