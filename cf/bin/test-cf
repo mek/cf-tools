@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 526;
+use Test::More tests => 533;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -753,6 +753,18 @@ SKIP: {
 	"getos(): platform is non-empty (uname -i fix)");
     unlike($platform, qr/unknown/i,
 	"getos(): platform does not contain 'unknown' (uname -i fix)");
+}
+
+# getos() — systems other than the one running the tests
+foreach (["AlmaLinux release 9.9 (Chartreuse Bobcat)", "rhel 9.9"],
+    ["Rocky Linux release 9.5 (Blue Onyx)", "rhel 9.5"],
+    ["CentOS Linux release 7.9.2009 (Core)", "rhel 7.9.2009"],
+    ["CentOS Stream release 9", "rhel 9"],
+    ["Red Hat Enterprise Linux release 9.4 (Plow)", "rhel 9.4"],
+    ["Fedora release 44 (Forty Four)", "fedora 44"],
+    ["Something else 1.0", "redhat unknown"]) {
+    my ($line, $expect) = @$_;
+    is(join(" ", eval { Cf::ParseRedhatRelease("$line\n") }), $expect, "getos(): $line");
 }
 
 # gettemp() — @args[0] fixed to $args[0].

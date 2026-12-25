@@ -80,8 +80,6 @@ and are explicitly marked.
   containers. Left over:
   - With `reltag` set, `yumpkg` writes `/etc/yum.conf` and
     `/etc/yum/pluginconf.d`. dnf5 has its settings in `/etc/dnf`.
-  - On AlmaLinux and Rocky `getos` reports `redhat` with version `unknown`
-    (confirmed on AlmaLinux 9). `yumpkg` works anyway.
 
 ### Code quality — hygiene
 

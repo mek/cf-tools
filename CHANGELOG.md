@@ -242,6 +242,9 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   `dpkg` lists many libraries as `NAME:ARCH`, such as `libc6:amd64`. They were installed
   again in every run, and never removed. Both `NAME` and `NAME:ARCH` work now. Another
   architecture than that of the system must be given.
+- **AlmaLinux and Rocky Linux were not recognized** (`cf/bin/cf`): `getos` gave
+  `redhat-unknown`. They are now `rhel` with their version, like CentOS.
+  **Incompatible:** a module that checks for the name `redhat` there needs `rhel`.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

@@ -3662,6 +3662,28 @@ string_op('get_uname');
 
 my %os = split(':', $ENV{CF_OS});
 
+# Get name and version of the system from the text of /etc/redhat-release
+
+sub ParseRedhatRelease {
+    my ($line) = @_;
+    my ($osname, $version) = ('redhat', 'unknown');
+
+    if ($line =~ /Red Hat ((Linux Advanced Server)|(Enterprise Linux.*)) release (\d[\d.]*)/) {
+	$osname = 'rhel';
+	$version = $4;
+    } elsif ($line =~ /Red Hat .*release (\d[\d.]*)/) {
+	$version = $1;
+    } elsif ($line =~ /Fedora .*release (\d[\d.]*)/) {
+	$osname = 'fedora';
+	$version = $1;
+    } elsif ($line =~ /(?:CentOS|AlmaLinux|Rocky Linux) .*release (\d[\d.]*)/) {
+	# Not really Redhat-Enterprise, but binary compatible with rhel.
+	$osname = 'rhel';
+	$version = $1;
+    }
+    return ($osname, $version);
+}
+
 sub getos {
     my ($optref, $key) = get_options(\%parse_opt, @_);
     $key = "os" unless defined $key;
@@ -3677,22 +3699,7 @@ sub getos {
 	    my $deb_file = '/etc/debian_version';
 
 	    if ( -f $rhat_file ) {
-		my $line = ReadFile($rhat_file);
-		$osname = 'redhat';
-		if ($line =~ /Red Hat ((Linux Advanced Server)|(Enterprise Linux.*)) release (\d[\d.]*)/) {
-		    $osname = 'rhel';
-		    $version = $4;
-		} elsif ($line =~ /Red Hat .*release (\d[\d.]*)/) {
-		    $version = $1;
-		} elsif ($line =~ /Fedora .*release (\d[\d.]*)/) {
-		    $osname = 'fedora';
-		    $version = $1;
-		} elsif ($line =~ /CentOS .*release (\d[\d.]*)/) {
-		    # Not really Redhat-Enterprise (its Centos),
-		    # but it is binary compatible with rhel.
-		    $osname = 'rhel';
-		    $version = $1;
-		}
+		($osname, $version) = ParseRedhatRelease(ReadFile($rhat_file));
 	    } elsif ( -f $deb_file ) {
 		$osname = 'debian';
 		$version = ReadFile($deb_file);

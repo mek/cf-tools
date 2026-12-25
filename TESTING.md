@@ -73,7 +73,8 @@ cd cf/bin && prove -I. test-cf
   checked by compiling them, inspecting their source, or running single extracted
   functions, as `AGENTS.md` prohibits executing them. `brew` is loaded, and
   `package` is loaded where the OS is supported
-- `getos()` on systems other than the one running the tests
+- `getos()` on systems other than the one running the tests, except for reading
+  `/etc/redhat-release` of several systems
 - `BecomeUser()` privilege dropping by root (refusal without root is covered)
 - Network operations (real URL fetching beyond `file://`)
 
@@ -104,7 +105,7 @@ If `File::Temp` is unavailable, the test script fails at compile time.
 ## Current baseline (2026-12-25, Perl 5.42.3, Fedora 44)
 
 ```
-526 tests, 526 ok, 0 failures
+533 tests, 533 ok, 0 failures
 18 skips: 4 "not root", 6 "no File::chmod", 7 "no String::CRC::Cksum",
           1 "not a debian platform"
 ```
