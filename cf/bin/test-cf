@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 324;
+use Test::More tests => 328;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1808,4 +1808,16 @@ SCRIPT
     unlike($source, qr/\^\$name:/, "account: no unquoted names in patterns");
     my @uses = ($source =~ /EntryPattern\(\$name\)/g);
     is(scalar(@uses), 6, "account: all lookups use the helper");
+}
+
+# --- read_command must handle any amount of output ---
+{
+    # More than the old limit of 100000 bytes
+    my $out = eval { read_command($^X, '-e', q('print "x" x 300000, "end"')) };
+    is($@, "", "read_command: large output is not an error");
+    ok(defined $out && length($out) == 300003 && $out =~ /xend$/,
+        "read_command: large output is complete");
+    is(eval { read_command('true') }, "", "read_command: no output is empty");
+    eval { read_command('false') };
+    like($@, qr/command failed/, "read_command: failure is still reported");
 }

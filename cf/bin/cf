@@ -3459,10 +3459,8 @@ push(@EXPORT, '&run');
 
 sub ReadCommand($) {
     my ($command) = @_;
-    my $buffer = '';
-    my $maxsize = 100000;
     open(PIPE, "$command |") or die "command failed $!: $command\n";
-    read(PIPE, $buffer, $maxsize);
+    my $buffer = join('', <PIPE>);
     close(PIPE) or die "command failed $!: $command\n";
     return $buffer;
 }

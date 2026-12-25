@@ -17,7 +17,7 @@ cd cf/bin && prove -I. test-cf
 
 ## What test-cf covers
 
-`test-cf` runs 324 assertions (Test::More) covering core file operations:
+`test-cf` runs 328 assertions (Test::More) covering core file operations:
 
 - Session management (`GetSession`, old session cleanup)
 - Flag management (`SetFlags`, `CF_FLAGS` environment export)
@@ -31,6 +31,7 @@ cd cf/bin && prove -I. test-cf
 - `fix()` — recursive mode/dirmode
 - `makelink()` — symlink creation, convergence, parent creation
 - Command line — accepted and refused commands, aliases, `all`, help list
+- `read_command()` — large and empty output, failure
 - `purge()` — obsolete checksum and backup entries
 - `Backup()` — file and directory backup, permissions of backups
 - `copy()` — mode, checksum convergence, dry-run, recursion, hardlink,

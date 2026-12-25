@@ -164,6 +164,9 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   (`cf/lib/cf/account/cf.pl`): names were used as regular expressions, so
   adding or deleting `john.doe` could replace or remove `johnxdoe` in
   `/etc/passwd`. Names are now matched exactly.
+- **`read_command` failed on large output** (`cf/bin/cf`): it stopped reading
+  after 100,000 bytes, which usually made the command fail. `yumpkg`, `aptpkg`
+  and `brew` read the list of installed packages this way. There is no limit now.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

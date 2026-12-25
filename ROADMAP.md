@@ -179,7 +179,7 @@ adds stat() overhead; providing an API requires module authors to opt in.
 
 `read_command(@args)` joins arguments and passes to `open(PIPE, "$cmd |")`
 (`cf/bin/cf:3290-3303`), invoking the shell. Same injection class as the
-`run()` single-string issue. Also has a 100KB output buffer limit.
+`run()` single-string issue.
 
 *Proposed fix:* Rewrite to use `open(PIPE, "-|")` with `exec(LIST)`,
 matching the `GeturlCurl` pattern. Tradeoff: changes behavior for any
