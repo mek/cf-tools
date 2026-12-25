@@ -91,8 +91,10 @@ All functions listed under "Helper functions" are imported. Things to know:
 
 ### Registering operations
 
-Any function can be called as `cf <module>:<function>`. Registering it says what
-happens to its result, and gives it a description for `helpmodcommands`:
+Any function the module defines can be called as `cf <module>:<function>`, including
+ones meant to be private. Imported functions, such as `run`, can't. Registering a
+function says what happens to its result, and gives it a description for
+`helpmodcommands`:
 
 | Declaration | On the command line |
 |---|---|

@@ -193,6 +193,10 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   works for script modules. Perl modules can't have such a name, which is reported.
   Other malformed section lines are an error.
 - **`yumpkg` saved a package list in a dry run**, which should change nothing.
+- **`cf MODULE:FUNCTION` could run any code** (`cf/bin/cf`): the function part was
+  evaluated as Perl, and engine functions that modules import, such as `run`, could
+  be called through any module. Only functions that the module defines itself are
+  accepted now. This also applies to `call_module` and `$module->operation()`.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

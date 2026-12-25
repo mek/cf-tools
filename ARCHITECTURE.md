@@ -15,7 +15,7 @@ tidy, etc.) and a module system for higher-level configuration tasks.
 | `Cf::FileInfo` | File metadata struct (Class::Struct): dev, ino, mode, uid, gid, size, times, type, linkdest, checksums. |
 | `Cf::Module` | Base module class. Provides `require()`, `configure()`, `lockop()`, `AUTOLOAD` for method dispatch. |
 | `Cf::ScriptModule` | Module that invokes an external script for each method call. |
-| `Cf::ModuleWrap` | Module that invokes package subroutines via `eval sprintf('%s::%s(@_);')`. |
+| `Cf::ModuleWrap` | Module that invokes subroutines of a package. Only those it defines itself, not imported ones. |
 | `main` | Entry point. Calls `Cf::Main()` when run as a script. Contains POD documentation. |
 
 ## Module contract

@@ -4,10 +4,31 @@ Last updated: 2026-12-25
 
 ---
 
-## geturl permissions, section names, yumpkg dry run (2026-12-25) — latest unit
+## cf MODULE:FUNCTION (2026-12-25) — latest unit
+
+**Authorization:** principal approved the fix with regression tests. One local
+commit on `dev`, not pushed.
+
+**Done:** the function part was evaluated as Perl code, and engine functions such as
+`run` could be called through any module. Now the function is looked up by name and
+must be defined by the module itself. Nothing in this repository relied on the old
+behavior; external modules might.
+
+**Evidence:** `perl -I. test-cf` 402 ok, 0 failures. 14 of the 19 new tests fail
+against the old engine. Two older tests now expect the new message for an unknown
+operation. `sh test-rel` 41 passed; `perl -wc cf/bin/cf` 0 warnings.
+
+**Deviation:** the agent ran `cf package:is_installed bash` once on the host. It only
+queries, but runs `yumpkg`, which `AGENTS.md` prohibits.
+
+**Next (proposed):** refuse paths as module names (see `ROADMAP.md`).
+
+---
+
+## geturl permissions, section names, yumpkg dry run (2026-12-25)
 
 **Authorization:** principal approved these three fixes with regression tests. One
-local commit each on `dev`, not pushed.
+commit each on `dev`, pushed with approval.
 
 | Bug | Fix |
 |---|---|

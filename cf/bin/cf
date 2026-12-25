@@ -4367,8 +4367,24 @@ sub call {
     my $self = shift;
     my $package = $self->{package};
     my $function = shift;
-    my @results = eval sprintf('%s::%s(@_);', $package, $function);
-    die $@ if $@;
+
+    # The name may come from the command line, so never evaluate it as code.
+    my $code;
+    if ($function =~ /^\w+\z/) {
+	no strict 'refs';
+	my $fullname = "${package}::$function";
+	$code = \&$fullname if defined &$fullname;
+    }
+
+    # Skip functions that were only imported. Otherwise any module could be
+    # used to call things such as run().
+    if ($code) {
+	require B;
+	$code = undef if B::svref_2object($code)->GV->STASH->NAME ne $package;
+    }
+    die "unknown operation: $self->{name}:$function\n" if !$code;
+
+    my @results = $code->(@_);
 
     # Try to preserve scalar/list context of result (yech - i really hate
     # this aspect of perl)

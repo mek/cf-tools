@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 383;
+use Test::More tests => 402;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -990,7 +990,7 @@ EOF_M3NEW
     is($greet2, "hello world again", "M3 ModuleWrap::call: passes args through to module sub")
         or diag("call error: $@");
     eval { $newmod->call("m3_no_such_op") };
-    like($@, qr/Undefined subroutine/, "M3 ModuleWrap::call: unknown op dies");
+    like($@, qr/unknown operation: /, "M3 ModuleWrap::call: unknown op dies");
     my %newops = Cf::GetModuleOps("m3new");
     ok(exists $newops{greet}, "M3 op registration: string_op registers op in GetModuleOps");
     is(Cf::OpResult("m3new:greet"), 'string', "M3 op registration: string_op records result type");
@@ -1061,7 +1061,7 @@ EOF_M3MISS
     eval { Cf::CallModule("m3-no-such-module", "op") };
     like($@, qr/unknown module: m3-no-such-module/, "M3 CallModule: unknown module dies");
     eval { Cf::CallModule("brew", "m3_no_such_op") };
-    like($@, qr/Undefined subroutine/, "M3 CallModule: unknown op dies");
+    like($@, qr/unknown operation: /, "M3 CallModule: unknown op dies");
 
     # --- ScriptModule: script-backed module wrapper ---
     my $scrdir = "$tmpdir/m3script";
@@ -2148,4 +2148,75 @@ EOF
     RealInstall("tree");
     main::is(join(" ", Cf::ReadDir("$dir/lists")), "pkgs.now",
         "yumpkg: package list is saved when updating");
+}
+
+# --- MODULE:FUNCTION: only functions that the module defines ---
+{
+    my $dir = "$tmpdir/modfunc";
+    mkdir($_) or die $! foreach ($dir, "$dir/PERHOST", "$dir/m", "$dir/s");
+    Cf::RealWriteFile("$dir/PERHOST/h.ini", "");
+    Cf::RealWriteFile("$dir/m/cf.pl", <<'EOF');
+use File::Basename;
+sub hi { return "hi " . join("|", @_) . "\n" }
+string_op('hi');
+sub yes { return 1 }
+boolean_op('yes');
+sub no { return 0 }
+boolean_op('no');
+sub fail { die "own error\n" }
+sub proto($) { return "proto $_[0]\n" }
+string_op('proto');
+*alias = \&hi;
+string_op('alias');
+*made = sub { return "made\n" };
+string_op('made');
+EOF
+    Cf::RealWriteFile("$dir/s/configure", "#!/bin/sh\necho \"script \$1\"", 0755);
+
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    my $run = sub {
+        local %ENV = (%ENV, CF_PATH => $dir, CF_HOST => "h",
+            CF_VARDIR => "$dir/var", CF_FLAGS => "");
+        delete $ENV{CF_SESSION};
+        # List form, so that no shell gets to see the arguments
+        my $pid = open(my $fh, "-|");
+        die "can't fork: $!" unless defined $pid;
+        if (!$pid) {
+            open(STDERR, ">&STDOUT");
+            exec($^X, $cf, @_) or POSIX::_exit(127);
+        }
+        my $out = join('', <$fh>);
+        close($fh);
+        return ($? >> 8) . " $out";
+    };
+
+    # What should work
+    is($run->("m:hi", "a b", "c"), "0 hi a b|c\n", "module function: arguments and result");
+    is($run->("m:yes") . $run->("m:no"), "0 1 ", "module function: boolean results");
+    is($run->("m:proto", "x"), "0 proto x\n", "module function: with a prototype");
+    is($run->("m:alias", "x") . $run->("m:made"), "0 hi x\n0 made\n",
+        "module function: defined by assignment");
+    like($run->("m:fail"), qr/^[1-9]\d* .*own error/s, "module function: errors are passed on");
+    is($run->("s:any-thing"), "0 script any-thing\n",
+        "module function: script modules get the name as is");
+
+    # Perl code
+    foreach my $code ("hi();system('touch $dir/pwned');", "hi(`touch $dir/pwned`);#",
+            "x;system('touch $dir/pwned')", "\@{[system('touch $dir/pwned')]}") {
+        my $out = $run->("m:$code");
+        ok($out =~ /^[1-9]\d* .*unknown operation: m:/s && !-e "$dir/pwned",
+            "module function: code is refused: $code") or diag($out);
+        unlink("$dir/pwned");
+    }
+
+    # Functions from elsewhere: the engine, other packages, other libraries
+    foreach my $args (["run", "touch", "$dir/pwned"], ["writefile", "$dir/pwned", "x"],
+            ["read_file", "$dir/m/cf.pl"], ["basename", "/x/y"], ["Cf::RealWriteFile", "$dir/pwned", "x"],
+            ["::exit"], ["Cf'run", "touch", "$dir/pwned"], ["nosuch"], [""]) {
+        my ($name, @rest) = @$args;
+        my $out = $run->("m:$name", @rest);
+        ok($out =~ /^[1-9]\d* .*unknown operation: m:\Q$name\E$/m && !-e "$dir/pwned",
+            "module function: '$name' is refused") or diag($out);
+        unlink("$dir/pwned");
+    }
 }

@@ -205,8 +205,9 @@ Left over from the audit of 2026-12-25. Items marked † are from reading the co
 and have not been reproduced.
 
 **`cf/bin/cf`**
-- The function part of `cf MODULE:FUNCTION` is evaluated as Perl, so it can hold
-  code. Matters where users may run only certain `cf` commands.
+- `cf require` and other commands that take a module name accept a path, such as
+  `../dir`, and load Perl code from there. Matters where users may run only certain
+  `cf` commands. `cf MODULE:FUNCTION` is not affected.
 - `copy` of a private file has a readable temporary copy until its mode is set.†
 - The `_checksum` lock is kept until `cf` exits or starts a command, so a second
   `cf` copying files fails if that takes longer than `LOCK_WAIT`.†
