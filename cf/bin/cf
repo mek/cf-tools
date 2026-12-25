@@ -1577,10 +1577,13 @@ sub Backup($%) {
 sub PurgeBackupIndex() {
     my %pathmap;
     TieFile(%pathmap, "$vardir/backup.map");
-    while (my ($path, $bpath) = each(%pathmap)) {
+    # Get all keys first - deleting while iterating makes DBM files skip entries.
+    my @paths = keys(%pathmap);
+    foreach my $path (@paths) {
+	my $bpath = $pathmap{$path};
 	unless (-e $bpath) {
 	    Debug("purging backup entry for $bpath");
-	    delete $pathmap{$path} unless (-e $bpath);
+	    delete $pathmap{$path};
 	}
     }
     UntieFile(%pathmap);
@@ -1823,7 +1826,9 @@ sub SetCksum($$$) {
 # Remove obsolete entries from the checksum cache.
 sub PurgeCksum() {
     TieCksum();
-    while (my ($path, $info) = each(%cksums)) {
+    # Get all keys first - deleting while iterating makes DBM files skip entries.
+    my @paths = keys(%cksums);
+    foreach my $path (@paths) {
 	my ($sum, $mtime) = split(' ', $cksums{$path}, 2);
 	my $fi = GetFileInfo($path);
 	unless ($fi->mtime == $mtime) {

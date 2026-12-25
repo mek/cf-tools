@@ -152,6 +152,10 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   before the timeout, the timer later killed `cf` itself. It is now always
   stopped. Also, `run` without `-timeout` no longer cancels a timer set by the
   calling code.
+- **`purge` removed almost nothing** (`cf/bin/cf`): it deleted entries while
+  looping over the database, which makes it skip the rest. Obsolete checksum and
+  backup entries are now all removed. A leftover backup entry stopped `cf` from
+  making a new backup of a file whose old backup had been deleted.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

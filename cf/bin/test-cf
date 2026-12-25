@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 310;
+use Test::More tests => 312;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1703,4 +1703,34 @@ SCRIPT
     alarm(30);
     run('true');
     ok(alarm(0) > 0, "run: caller's own timer is kept");
+}
+
+# --- purge must remove all obsolete entries, not just the first ---
+{
+    my $edit = sub {
+        my ($db, $code) = @_;
+        my %map;
+        Cf::UntieCksum();
+        Cf::TieFile(\%map, "$ENV{CF_VARDIR}/$db");
+        my @result = $code->(\%map);
+        Cf::UntieFile(\%map);
+        return @result;
+    };
+    my $valid = "$tmpdir/purge-valid";
+    Cf::RealWriteFile($valid, "x");
+    my $mtime = stat($valid)->mtime;
+    $edit->('cksum', sub {
+        $_[0]{"$tmpdir/purge-gone$_"} = "1 2" foreach 1 .. 20;
+        $_[0]{$valid} = "1 $mtime";
+    });
+    $edit->('backup.map', sub {
+        $_[0]{"$tmpdir/purge-gone$_"} = "$tmpdir/nobackup$_" foreach 1 .. 20;
+        $_[0]{"$tmpdir/purge-kept"} = $valid;
+    });
+    purge();
+    my $left = sub { return sort grep { m{/purge-} } keys(%{$_[0]}) };
+    is_deeply([$edit->('cksum', $left)], [$valid],
+        "purge: only obsolete checksums are removed");
+    is_deeply([$edit->('backup.map', $left)], ["$tmpdir/purge-kept"],
+        "purge: only obsolete backup entries are removed");
 }
