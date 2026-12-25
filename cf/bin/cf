@@ -731,8 +731,8 @@ push(@EXPORT, '&load_vars');
 my %host_modvars = ();
 my $host_modvars_loaded = 0;
 
-# Load host-specific settings for modules from host's ini file.
-# host.ini files. 
+# Load host-specific settings for modules from host's ini file
+# (PERHOST/HOST.ini).
 sub LoadHostVars() {
     return if $host_modvars_loaded;
 
@@ -3776,7 +3776,7 @@ then
 fi
 if [ -f \$cf_svcdir/PERHOST/\$cf_host/host.ini ]
 then
-    . \$cf_svcdir/PERHOST/\$cf_host/host.ini
+    echo ":warn:\$cf_svcdir/PERHOST/\$cf_host/host.ini is not used any more - move settings to PERHOST/\$cf_host.ini in CF_PATH" >&2
 fi
 EOF
 

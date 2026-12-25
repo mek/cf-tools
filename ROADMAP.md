@@ -123,9 +123,9 @@ to aptpkg/yumpkg, module loader code path verified. Remaining:
   to `$this_vars` hashref access)
 - [x] `getos` shells out to `uname -i` (fixed in commit `3e430b1`)
 - [x] Add `remove` operation to `aptpkg` and `yumpkg` (commit `1dbf34f`)
-- [ ] Fix the `PERHOST` path discrepancy (`LoadHostVars` reads
+- [x] Fix the `PERHOST` path discrepancy (`LoadHostVars` reads
   `PERHOST/<host>.ini`, generated `init.sh` expects
-  `PERHOST/<host>/host.ini`) — **design decision D1 below**
+  `PERHOST/<host>/host.ini`) — decision 6 below
 - [x] Add module loader tests (see M3 above)
 - [x] Remove Windows dead code from `account/cf.pl` (see M1 above)
 - [x] Fix `aidemgr` shell background in `yumpkg` (see M2 above)
@@ -244,12 +244,8 @@ These are **not** resolved. Do not implement them without explicit sign-off.
    Tradeoff: including BSD widens the test matrix; excluding it simplifies
    the support surface.
 
-6. **PERHOST path layout** — `LoadHostVars` reads `PERHOST/<host>.ini`
-   (`LoadHostVars`) while generated `init.sh` expects
-   `PERHOST/<host>/host.ini` (`GetSession`). These are different
-   layouts. Which is canonical? Tradeoff: changing `LoadHostVars` affects
-   all existing config trees; changing `init.sh` affects script-style
-   modules.
+6. **PERHOST path layout** — Decided 2026-12-25: `PERHOST/<host>.ini` is the only
+   layout. `<module>/PERHOST/<host>/host.ini` is no longer read.
 
 7. **`package:configure` double-install** — `package/cf.pl` calls
    `$svc_realpkg->configure()` (which installs the real module's

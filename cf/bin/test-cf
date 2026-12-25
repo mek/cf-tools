@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 516;
+use Test::More tests => 519;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2709,4 +2709,30 @@ EOF
     my @tagged = grep { -f $_ && Cf::RawReadFile($_) =~ /\$(?:Id|Revision)\b[^\$\n]*\$/ }
         ("$base/cf", "$base/rel", "$base/test-cflock", glob("$base/../lib/cf/*/*"));
     is("@tagged", "", "no revision tags in the source");
+}
+
+# --- init.sh: settings for script modules ---
+{
+    my $dir = "$tmpdir/initsh";
+    mkdir($_) or die $! foreach ($dir, "$dir/PERHOST", "$dir/s", "$dir/s/PERHOST",
+            "$dir/s/PERHOST/h");
+    Cf::RealWriteFile("$dir/PERHOST/h.ini", "[s]");
+    Cf::RealWriteFile("$dir/s/site.ini", "site=yes");
+    Cf::RealWriteFile("$dir/s/configure",
+        "#!/bin/sh\n. \$CF_SESSION/init.sh\necho \"site=\$site host=\$host \$cf_host\"", 0755);
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    my $run = sub {
+        local %ENV = (%ENV, CF_PATH => $dir, CF_HOST => "h",
+            CF_VARDIR => "$dir/var", CF_FLAGS => "");
+        delete $ENV{CF_SESSION};
+        return scalar(`$^X $cf require s 2>&1`);
+    };
+    my $out = $run->();
+    ok($out =~ /^site=yes host= h$/m && $out !~ /host\.ini/, "init.sh: site.ini is used")
+        or diag($out);
+    Cf::RealWriteFile("$dir/s/PERHOST/h/host.ini", "host=yes");
+    $out = $run->();
+    like($out, qr/^site=yes host= h$/m, "init.sh: the old host.ini is not used");
+    like($out, qr{^:warn:.*/s/PERHOST/h/host\.ini is not used.*PERHOST/h\.ini}m,
+        "init.sh: warning about an old host.ini");
 }

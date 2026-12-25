@@ -229,6 +229,9 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   without `my`, such as `$update`, could even turn off a dry run. Modules can't see them
   any more. **Incompatible:** a module that uses one, on purpose or not, fails to load.
 - Removed `$Id$` tags left over from CVS. Git tracks revisions.
+- **One layout for host files**: `PERHOST/<host>.ini`. Script modules that load
+  `$CF_SESSION/init.sh` also read `<module>/PERHOST/<host>/host.ini`. **Incompatible:**
+  that file is not used any more, and gives a warning.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

@@ -56,7 +56,7 @@ cd cf/bin && prove -I. test-cf
 - `yumpkg` helpers — installed packages and groups, and group commands, with sample
   output of yum, dnf4 and dnf5 (no real commands are run)
 - Module scope — variables of the engine are not visible
-- Script modules — deprecation warning
+- Script modules — deprecation warning, settings from `init.sh`
 - Module names — paths are refused
 - Module operations — only registered ones run, and each module registers its own
 - `MODULE:FUNCTION` — results, and refusal of code and imported functions
@@ -103,7 +103,7 @@ If `File::Temp` is unavailable, the test script fails at compile time.
 ## Current baseline (2026-12-25, Perl 5.42.3, Fedora 44)
 
 ```
-516 tests, 516 ok, 0 failures
+519 tests, 519 ok, 0 failures
 18 skips: 4 "not root", 6 "no File::chmod", 7 "no String::CRC::Cksum",
           1 "not a debian platform"
 ```
