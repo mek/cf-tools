@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 265;
+use Test::More tests => 273;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1391,5 +1391,51 @@ EOF_M3SCRIPT
         my @attrs = eval { Cf::KeepAttrs($UID, 4000000000, 02674) };
         is_deeply(\@attrs, [undef, undef, 0644],
             "perms: group that can't be kept gets no more than others have");
+    }
+}
+
+# --- Backups must be as private as the original ---
+{
+    my $dir = "$tmpdir/bperms";
+    mkdir($dir) or die $!;
+    my $perm = sub { return sprintf("%04o", stat($_[0])->mode & 07777) };
+
+    # Files with more than one hard link are copied, not linked
+    foreach my $mode (0600, 0644) {
+        my $name = sprintf("bk%03o", $mode);
+        Cf::RealWriteFile("$dir/$name", "old");
+        chmod($mode, "$dir/$name") or die $!;
+        link("$dir/$name", "$dir/$name-2") or die $!;
+        my $copy_perm;
+        my $orig = \&File::Copy::copy;
+        {
+            no warnings 'redefine';
+            local *File::Copy::copy = sub {
+                my $rc = $orig->(@_);
+                $copy_perm = $perm->($_[1]);
+                return $rc;
+            };
+            writefile(-backupdir => "$dir/bk", -backup => 'all',
+                "$dir/$name", "new");
+        }
+        is(Cf::RawReadFile("$dir/bk/$name"), "old\n",
+            "backup: $name has the old content");
+        is($perm->("$dir/bk/$name"), sprintf("%04o", $mode),
+            "backup: $name keeps its mode");
+        is($copy_perm, "0600", "backup: $name is private while being copied");
+    }
+
+    # A directory that can't be moved to the backup area is archived
+    SKIP: {
+        my $other = eval {
+            File::Temp::tempdir("cftestXXXXXX", DIR => '/dev/shm', CLEANUP => 1)
+        };
+        skip "no second filesystem", 2
+            unless $other && stat($other)->dev != stat($dir)->dev;
+        mkdir("$dir/tree") or die $!;
+        Cf::RealWriteFile("$dir/tree/f", "secret");
+        disable(-backupdir => $other, -backup => 'all', "$dir/tree");
+        ok(-f "$other/tree", "backup: directory is archived");
+        is($perm->("$other/tree"), "0600", "backup: archive is private");
     }
 }

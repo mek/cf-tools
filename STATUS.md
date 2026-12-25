@@ -4,7 +4,39 @@ Last updated: 2026-12-25
 
 ---
 
-## Critical engine fixes (2026-12-25) — latest unit
+## Permission fixes (2026-12-25) — latest unit
+
+**Authorization:** principal approved fixing both permission bugs from the
+audit, with regression tests. One local commit each on `dev`; not pushed.
+
+| Bug | Fix |
+|---|---|
+| `setline`, `deletelines` and `writefile` gave a replaced file default permissions | Keep mode, owner (as root) and group unless options say otherwise (`KeepAttrs`) |
+| Backups made by copy or `tar` had default permissions | Copies get the original's permissions; archives are 0600 |
+
+**Evidence:** new tests against the old engine: 14 failures (10 + 4). With the
+fixes: `perl -I. test-cf` 273 ok, 0 failures; `sh test-rel` 41 passed;
+`perl -wc cf/bin/cf` 0 warnings.
+
+**Not verified:** keeping the owner as root (the test skips unless root), macOS
+and BSD. ACLs and SELinux labels are not handled.
+
+**Upgrade note:** existing backups keep their permissions. Look for exposed
+ones with `find <vardir>/backup -type f -perm /044`; the list will also
+include backups of files that were public anyway.
+
+**Known limits, not changed (from reading the code):** `geturl` still gives a
+file it replaces default permissions, and `copy` of a private file has a
+readable temporary copy until its mode is set.
+
+**Next (proposed):** remaining high-priority audit findings: a failed `run()`
+inside `eval` leaving a second `cf` running, `run -user` ignoring a failed
+user switch, and `cf -n rmtree` bypassing dry-run (the last changes which
+commands are callable, so it needs explicit principal approval).
+
+---
+
+## Critical engine fixes (2026-12-25)
 
 **Authorization:** principal approved fixing both critical audit findings in
 `cf/bin/cf`, with regression tests. One local commit each on `dev`; not pushed.

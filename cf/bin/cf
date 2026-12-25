@@ -1521,7 +1521,10 @@ sub Backup($%) {
 		    Undo('untar', $bpath, $path);
 		    my $wd = cwd();
 		    chdir($dirname) or die "can't chdir to $dirname: $!";
+		    # Archive may hold private files
+		    my $oldmask = umask(077);
 		    my $rc = system('tar', '-cf', $bpath, $basename);
+		    umask($oldmask);
 		    chdir($wd) or die "can't chdir to $wd: $!";
 
 		    die "backup tar failed: $?" unless $rc == 0;
@@ -1536,8 +1539,15 @@ sub Backup($%) {
 	    Undo('copy', @undo_opts, $bpath, $path);
 
 	    if ($finfo->nlink != 1 || !link($path, $bpath)) {
+		# Create it private, then set attributes once it is complete.
+		RealWriteFile($bpath, "", 0600);
 		File::Copy::copy($path, $bpath)
 		    or die "failed to backup $path to $bpath: $!\n";
+		my ($uid, $gid, $perm)
+			= KeepAttrs($finfo->uid, $finfo->gid, $finfo->perm);
+		chown(defined $uid ? $uid : -1, defined $gid ? $gid : -1, $bpath)
+		    or die "can't set owner of $bpath: $!\n";
+		chmod($perm, $bpath) or die "can't set mode of $bpath: $!\n";
 	    }
 	}
 

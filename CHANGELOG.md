@@ -117,6 +117,11 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   They now keep the existing mode, plus the owner (as root) and group, unless
   told otherwise. If the group can't be kept, its extra access is dropped. The
   temporary and dry-run copies of the content are private too.
+- **Backups could expose private files** (`cf/bin/cf`): a backup made by
+  copying (files with several hard links, or a backup area on another
+  filesystem) or with `tar` got default permissions. Copies now get the
+  original's permissions and archives are 0600; both are private from creation.
+  Backups that already exist are not changed.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,
