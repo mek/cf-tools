@@ -78,6 +78,7 @@ makes `aptpkg` and `yumpkg` install the files they come with:
 | `make_homes_matching` | `""` | account |
 | `make_homes_mode` | `""` | account |
 | `required` | `""` | aptpkg, yumpkg, brew, package |
+| `updates` | `all` | package, for `cf maint` |
 | `reltag` | `""` | aptpkg, yumpkg (not useful with dnf5, which does not use `/etc/yum.conf`) |
 | `environ` | `"debian"` or `"centos"` | yumpkg (`aptpkg` no longer uses it) |
 | `services` | `""` | sysvinit |
@@ -100,6 +101,23 @@ required=@development-tools
 
 Don't require a package in one list and remove it (`-name`) in the other: it would be
 installed and removed again on each run.
+
+`cf maint` updates installed packages if the host has a `[package]` section, even an empty
+one. The setting `updates` says which:
+
+| `updates` | Meaning |
+|---|---|
+| `all` | All updates (default) |
+| `security` | Only security updates. Needs a distribution that marks them, such as Fedora, RHEL, AlmaLinux or Rocky Linux. CentOS does not, so nothing is updated there. An error with `aptpkg` and `brew`; on Debian and Ubuntu use `unattended-upgrades` and `updates=none` |
+| `none` | Nothing |
+
+- `[yumpkg]`, `[aptpkg]` or `[brew]` alone don't cause updates. `cf yumpkg:upgrade` and so on
+  do it at once.
+- It never restarts the system, which a new kernel needs.
+- `aptpkg` keeps configuration files that were changed on the host.
+- A dry run shows the command, not which packages have updates.
+- Updates that take over an hour need a higher `LOCK_EXPIRE`, see
+  `docs/writing-modules.md`.
 
 ## PERHOST layout
 

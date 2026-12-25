@@ -113,6 +113,18 @@ sub remove {
 }
 null_op('remove', 'remove packages');
 
+# Update installed packages. Only "all" (default) is supported.
+sub upgrade {
+    my ($o, $kind) = get_options({}, @_);
+    $kind = "all" unless defined $kind;
+    die "brew: bad kind of updates: $kind (should be all or security)\n"
+	unless $kind =~ /^(all|security)\z/;
+    die "brew: can't limit updates to security\n" if $kind eq "security";
+
+    run('brew', 'upgrade');
+}
+null_op('upgrade', 'update installed packages');
+
 sub configure {
     my ($o) = get_options({}, @_);
     install('--', split(':', $required));

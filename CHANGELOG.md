@@ -248,7 +248,10 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - **Tests of symbolic modes never ran** (`cf/bin/test-cf`): five were skipped even with
   `File::chmod` installed.
 - **New command `cf maint`** (`cf/bin/cf`): runs the `maint` operation of all modules set
-  up for the host that have one. No module in this repository has one yet.
+  up for the host that have one.
+- **`package:maint` updates packages**, so `cf maint` does on hosts with a `[package]`
+  section. The setting `updates` can be `all` (default), `security` or `none`. `yumpkg`,
+  `aptpkg` and `brew` got an operation `upgrade`, which it uses.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

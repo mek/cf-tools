@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 550;
+use Test::More tests => 564;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2142,7 +2142,8 @@ EOF
     local $ENV{PATH} = "$dir/bin:$ENV{PATH}";
 
     my $source = Cf::RawReadFile(main::dirname($0) . "/../lib/cf/yumpkg/cf.pl");
-    my ($sub) = ($source =~ /^(sub RealInstall\b.*?^\}\n)/ms);
+    my $sub = join("", map { $source =~ /^(sub $_\b.*?^\}\n)/ms ? $1 : "" }
+        qw(RealInstall SavePackageList));
     my $count = ($sub =~ s{/var/lib/yumpkg}{$dir/lists}g);
     main::ok($count == 2 && $sub !~ m{/var/lib}, "yumpkg dry run: function found")
         or die "unexpected paths";
@@ -2310,11 +2311,11 @@ EOF
     # must not be run (see AGENTS.md).
     my %expected = (
         account => "addgroup adduser changeids loadgroup loaduser makepass",
-        aptpkg => "install is_installed remove",
-        brew => "install is_installed remove",
-        package => "install is_installed remove",
+        aptpkg => "install is_installed remove upgrade",
+        brew => "install is_installed remove upgrade",
+        package => "install is_installed maint remove",
         sysvinit => "disable enable graceful reload restart start status stop",
-        yumpkg => "install is_installed remove",
+        yumpkg => "install is_installed remove upgrade",
     );
     my $libdir = dirname($0) . "/../lib/cf";
     is(join(" ", sort grep { -f "$libdir/$_/cf.pl" } Cf::ReadDir($libdir)),
@@ -2881,4 +2882,77 @@ EOF
     waitpid($pid, 0);
     ($rc, $out, $done) = $run->([qw(plain alpha)], "maint");
     is("$rc $done", "0 alpha maint\n", "maint: runs once all is finished");
+}
+
+# --- package:maint and upgrade of the real modules ---
+{
+    # Only extracted functions, not the modules (see AGENTS.md)
+    my $load = sub {
+        my ($module, $package, @names) = @_;
+        my $source = Cf::RawReadFile(dirname($0) . "/../lib/cf/$module/cf.pl");
+        my $subs = join("", map { $source =~ /^(sub $_\b.*?^\}\n)/ms ? $1 : "" } @names);
+        eval("package $package; use strict; $subs 1") or die $@;
+    };
+    {
+        package UpgradeFakes;
+        our (@log, $aide, $changes, $stamp, $updating);
+        sub get_options { return @_ }
+        sub updating { return $updating }
+        sub run { push(@log, "@_" . ($ENV{DEBIAN_FRONTEND} ? " ($ENV{DEBIAN_FRONTEND})" : ""));
+            $stamp++ if $changes && "@_" =~ /upgrade/; }
+        sub check_aide { push(@log, "check"); return $aide }
+        sub SavePackageList { push(@log, "save") }
+        sub RestartAide { push(@log, "reinit") }
+        sub RpmStamp { return $stamp }
+        sub upgrade { shift; push(@log, "upgrade @_") }
+    }
+    foreach my $package (qw(YumUpgrade AptUpgrade BrewUpgrade PackageMaint)) {
+        no strict 'refs';
+        *{"${package}::$_"} = \&{"UpgradeFakes::$_"}
+            foreach qw(get_options updating run check_aide SavePackageList RestartAide RpmStamp);
+    }
+    $load->("yumpkg", "YumUpgrade", "upgrade");
+    $load->("aptpkg", "AptUpgrade", "upgrade");
+    $load->("brew", "BrewUpgrade", "upgrade");
+    { package PackageMaint; use vars qw($updates $svc_realpkg); }
+    $load->("package", "PackageMaint", "maint");
+
+    local $ENV{DEBIAN_FRONTEND};
+    my $try = sub {
+        my ($sub, @args) = @_;
+        @UpgradeFakes::log = ();
+        eval { no strict 'refs'; &{$sub}(@args) };
+        return join("|", @UpgradeFakes::log, $@);
+    };
+    ($UpgradeFakes::updating, $UpgradeFakes::stamp) = (1, 1);
+    is($try->("YumUpgrade::upgrade"), "save|check|yum -y upgrade|", "upgrade: yumpkg, all");
+    is($try->("YumUpgrade::upgrade", "security"), "save|check|yum -y upgrade --security|",
+        "upgrade: yumpkg, security");
+    $UpgradeFakes::aide = 1;
+    is($try->("YumUpgrade::upgrade", "all"), "save|check|yum -y upgrade|",
+        "upgrade: AIDE database is kept if nothing changed");
+    $UpgradeFakes::changes = 1;
+    is($try->("YumUpgrade::upgrade", "all"), "save|check|yum -y upgrade|reinit|",
+        "upgrade: AIDE database is reset after changes");
+
+    my $apt = $try->("AptUpgrade::upgrade");
+    like($apt, qr/^apt-get update \(noninteractive\)\|apt-get -y .*--force-confold .*upgrade \(noninteractive\)\|$/,
+        "upgrade: aptpkg, all, without questions") or diag($apt);
+    ok(!defined $ENV{DEBIAN_FRONTEND}, "upgrade: aptpkg leaves the environment alone");
+    like($try->("AptUpgrade::upgrade", "security"), qr/^aptpkg: can't limit updates to security/,
+        "upgrade: aptpkg refuses security, and changes nothing");
+    is($try->("BrewUpgrade::upgrade"), "brew upgrade|", "upgrade: brew, all");
+    like($try->("BrewUpgrade::upgrade", "security"), qr/^brew: can't limit updates to security/,
+        "upgrade: brew refuses security, and changes nothing");
+    is(join("", map { $try->("${_}Upgrade::upgrade", "secruity") } qw(Yum Apt Brew)),
+        join("", map { "$_: bad kind of updates: secruity (should be all or security)\n" }
+            qw(yumpkg aptpkg brew)), "upgrade: misspelled kind is refused");
+
+    $PackageMaint::svc_realpkg = bless({}, "UpgradeFakes");
+    my %expected = (all => "upgrade all|", security => "upgrade security|", none => "",
+        "" => "package: bad value for updates: '' (should be all, security or none)\n");
+    foreach my $value (sort keys %expected) {
+        $PackageMaint::updates = $value;
+        is($try->("PackageMaint::maint"), $expected{$value}, "package:maint: updates=$value");
+    }
 }

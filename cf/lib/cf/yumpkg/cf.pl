@@ -72,10 +72,7 @@ sub RealInstall {
     }
 
     if (scalar(@wanted) || scalar(@groups_wanted)) {
-        # Get list of installed packages.
-        directory(-user=>'root', -group=>'root',
-                   -mode=>"755", "/var/lib/yumpkg");
-        `rpm -qa > /var/lib/yumpkg/pkgs.$now` if updating();
+        SavePackageList();
 
         $aide = check_aide();
 
@@ -122,39 +119,49 @@ sub RealInstall {
         }
     }
 
-    if ($aide && updating()) {
-        # End any running `aide reinit`'s (most likely from previous yumpkg)
-        my $out = read_command("ps -eo pid,cmd");
-        for(split(/\n/, $out)){
-            if ( $_ =~ 'aidemgr.*reinit') {
-                # A reinit is in progress, end it.
-                my @parts = split(' ', $_);
-                Cf::Info("Gracefully ending currently running 'aide reinit'");
-                kill(10, $parts[0]); # aidemgr will take it from here
-            }
-        }
+    RestartAide() if $aide && updating();
+}
 
-        Cf::Info("Resetting AIDE database (background process)");
-        markchange("running: aidemgr --nocheck reinit");
+# Save a list of all packages, to be able to find out what was changed.
+sub SavePackageList {
+    directory(-user=>'root', -group=>'root',
+               -mode=>"755", "/var/lib/yumpkg");
+    `rpm -qa > /var/lib/yumpkg/pkgs.$now` if updating();
+}
 
-        # Fork and exec directly - no shell, no shell background operator.
-        # The old code passed the aidemgr reinit command with a trailing
-        # shell & as a single string to run(); exec() routes single
-        # strings containing shell metacharacters through /bin/sh.
-        my $pid = fork();
-        die "can't fork: $!" unless defined $pid;
-        if ($pid == 0) {
-            # Child: disconnect stdio and exec aidemgr in list form.
-            open(STDIN, '<', '/dev/null') or die "can't read /dev/null: $!";
-            open(STDOUT, '>', '/dev/null') or die "can't write /dev/null: $!";
-            open(STDERR, '>&', STDOUT) or die "can't dup stdout: $!";
-            exec('aidemgr', '--nocheck', 'reinit');
-            die "cant exec aidemgr: $!";
+# Accept the current state of the system in the AIDE database
+sub RestartAide {
+    # End any running `aide reinit`'s (most likely from previous yumpkg)
+    my $out = read_command("ps -eo pid,cmd");
+    for(split(/\n/, $out)){
+        if ( $_ =~ 'aidemgr.*reinit') {
+            # A reinit is in progress, end it.
+            my @parts = split(' ', $_);
+            Cf::Info("Gracefully ending currently running 'aide reinit'");
+            kill(10, $parts[0]); # aidemgr will take it from here
         }
-        # Parent: deliberately does not wait - aidemgr runs in the
-        # background and is reparented to init (which reaps it) when
-        # this process exits.
     }
+
+    Cf::Info("Resetting AIDE database (background process)");
+    markchange("running: aidemgr --nocheck reinit");
+
+    # Fork and exec directly - no shell, no shell background operator.
+    # The old code passed the aidemgr reinit command with a trailing
+    # shell & as a single string to run(); exec() routes single
+    # strings containing shell metacharacters through /bin/sh.
+    my $pid = fork();
+    die "can't fork: $!" unless defined $pid;
+    if ($pid == 0) {
+        # Child: disconnect stdio and exec aidemgr in list form.
+        open(STDIN, '<', '/dev/null') or die "can't read /dev/null: $!";
+        open(STDOUT, '>', '/dev/null') or die "can't write /dev/null: $!";
+        open(STDERR, '>&', STDOUT) or die "can't dup stdout: $!";
+        exec('aidemgr', '--nocheck', 'reinit');
+        die "cant exec aidemgr: $!";
+    }
+    # Parent: deliberately does not wait - aidemgr runs in the
+    # background and is reparented to init (which reaps it) when
+    # this process exits.
 }
 
 #----
@@ -173,6 +180,21 @@ sub remove {
     RealInstall('--', @to_remove);
 }
 null_op('remove', 'remove packages');
+
+# Update installed packages: "all" (default), or only with "security" fixes.
+sub upgrade {
+    my ($o, $kind) = get_options({}, @_);
+    $kind = "all" unless defined $kind;
+    die "yumpkg: bad kind of updates: $kind (should be all or security)\n"
+        unless $kind =~ /^(all|security)\z/;
+
+    SavePackageList();
+    my $aide = check_aide();
+    my $stamp = RpmStamp();
+    run('yum', '-y', 'upgrade', $kind eq "security" ? ('--security') : ());
+    RestartAide() if $aide && RpmStamp() ne $stamp;
+}
+null_op('upgrade', 'update installed packages: all or security');
 
 sub configure {
     $svc_account->require();

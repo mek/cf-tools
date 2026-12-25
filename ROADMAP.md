@@ -128,10 +128,9 @@ to aptpkg/yumpkg, module loader code path verified. Remaining:
 - [x] Remove Windows dead code from `account/cf.pl` (see M1 above)
 - [x] Fix `aidemgr` shell background in `yumpkg` (see M2 above)
 
-Proposed modules and operations for `cf maint`, none exist yet:
+Modules and operations for `cf maint`:
 
-- [ ] `package:maint` — update packages. To decide: all packages or only security updates,
-  and how to avoid doing it twice if a host has both `package` and, say, `yumpkg`
+- [x] `package:maint` — update packages
 - [ ] `temp` module — remove old temporary files
 
 ## Stream 4: Build engine replacement

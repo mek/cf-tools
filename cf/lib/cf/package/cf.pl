@@ -1,6 +1,7 @@
 use strict;
 
 my $required = $this_vars->{required} // "";
+my $updates = $this_vars->{updates} // "all";
 
 
 my $osname = getos("name");
@@ -30,6 +31,16 @@ sub remove {
     $svc_realpkg->remove(@packages);
 }
 null_op('remove', 'remove packages');
+
+# Only this module has maintenance, not the real ones. Otherwise a host that uses
+# both would be updated twice.
+sub maint {
+    my ($o) = get_options({}, @_);
+    die "package: bad value for updates: '$updates' (should be all, security or none)\n"
+        unless $updates =~ /^(all|security|none)\z/;
+    $svc_realpkg->upgrade($updates) if $updates ne "none";
+}
+null_op('maint', 'update installed packages');
 
 # Installs the packages required by the real module (from its own section), and
 # then those required by this one. That is intended, see docs/config-format.md.

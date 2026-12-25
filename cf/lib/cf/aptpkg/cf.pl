@@ -77,6 +77,23 @@ sub remove {
 }
 null_op('remove', 'remove packages');
 
+# Update installed packages. Only "all" (default) is supported.
+sub upgrade {
+    my ($o, $kind) = get_options({}, @_);
+    $kind = "all" unless defined $kind;
+    die "aptpkg: bad kind of updates: $kind (should be all or security)\n"
+	unless $kind =~ /^(all|security)\z/;
+    die "aptpkg: can't limit updates to security - use unattended-upgrades for that\n"
+	if $kind eq "security";
+
+    # Never ask anything. Keep configuration files that were changed here.
+    local $ENV{DEBIAN_FRONTEND} = 'noninteractive';
+    run('apt-get', 'update');
+    run('apt-get', '-y', '-o', 'Dpkg::Options::=--force-confdef',
+	'-o', 'Dpkg::Options::=--force-confold', '--with-new-pkgs', 'upgrade');
+}
+null_op('upgrade', 'update installed packages');
+
 sub configure {
     my ($o) = get_options({}, @_);
     if ($reltag ne "__UNMANAGED") {
