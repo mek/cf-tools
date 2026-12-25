@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 312;
+use Test::More tests => 316;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1733,4 +1733,45 @@ SCRIPT
         "purge: only obsolete checksums are removed");
     is_deeply([$edit->('backup.map', $left)], ["$tmpdir/purge-kept"],
         "purge: only obsolete backup entries are removed");
+}
+
+# --- Checksum cache must not mix up files with the same relative path ---
+{
+    my $dir = "$tmpdir/sumcache";
+    my $time = time() - 86400;
+    # Two directories: in "one" the files match, in "two" they don't. Sizes and
+    # times are the same so that only the checksum can tell.
+    foreach my $file (["one/src", "aaaa"], ["one/dest", "aaaa"],
+            ["two/src", "bbbb"], ["two/dest", "aaaa"]) {
+        Cf::RealWriteFile("$dir/$file->[0]", $file->[1]);
+        utime($time, $time, "$dir/$file->[0]") or die $!;
+    }
+    my $wd = Cwd::getcwd();
+
+    chdir("$dir/one") or die $!;
+    copy(-copytype => 'cksum', "src", "dest");
+    my ($sum) = Cf::GetCksum("src");
+    ok(defined $sum && $sum eq (Cf::GetCksum(Cwd::getcwd() . "/src"))[0],
+        "checksum cache: relative and absolute paths share an entry");
+
+    chdir("$dir/two") or die $!;
+    copy(-copytype => 'cksum', "src", "dest");
+    is(Cf::RawReadFile("dest"), "bbbb\n",
+        "checksum cache: changed file is copied in another directory");
+
+    # Entries written by older versions can't be tied to a file
+    my %map;
+    Cf::UntieCksum();
+    Cf::TieFile(\%map, "$ENV{CF_VARDIR}/cksum");
+    $map{"src"} = "123 $time";
+    Cf::UntieFile(\%map);
+    purge();
+    Cf::UntieCksum();
+    Cf::TieFile(\%map, "$ENV{CF_VARDIR}/cksum");
+    ok(!defined $map{"src"}, "checksum cache: purge removes relative entries");
+    ok(defined $map{Cwd::getcwd() . "/src"},
+        "checksum cache: purge keeps valid entries");
+    Cf::UntieFile(\%map);
+
+    chdir($wd) or die $!;
 }

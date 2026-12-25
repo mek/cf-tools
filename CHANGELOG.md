@@ -156,6 +156,10 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   looping over the database, which makes it skip the rest. Obsolete checksum and
   backup entries are now all removed. A leftover backup entry stopped `cf` from
   making a new backup of a file whose old backup had been deleted.
+- **Checksum cache mixed up files** (`cf/bin/cf`): entries were stored under
+  the path as given, so files with the same relative path in different
+  directories shared one. With `-copytype cksum` a needed copy could be skipped.
+  Entries now use absolute paths; `purge` removes old relative ones.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

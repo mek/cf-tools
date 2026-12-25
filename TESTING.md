@@ -17,7 +17,7 @@ cd cf/bin && prove -I. test-cf
 
 ## What test-cf covers
 
-`test-cf` runs 312 assertions (Test::More) covering core file operations:
+`test-cf` runs 316 assertions (Test::More) covering core file operations:
 
 - Session management (`GetSession`, old session cleanup)
 - Flag management (`SetFlags`, `CF_FLAGS` environment export)
@@ -50,7 +50,7 @@ cd cf/bin && prove -I. test-cf
 - `touch()` — timestamp update, `-skipmissing`
 - Logging — info log, session ID, undo log
 - Checksums — internal/external comparison (requires `String::CRC::Cksum`),
-  and file names containing shell commands
+  file names containing shell commands, and cache entries for relative paths
 
 ## What test-cf does NOT cover
 

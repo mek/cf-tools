@@ -97,7 +97,7 @@ All runtime state lives under `$CF_VARDIR` (default: `/var/lib/cf` for root,
 |---|---|
 | `$vardir/locks` | Tied DBM file for advisory locks |
 | `$vardir/log` | Log file (when `LOG` flag is set) |
-| `$vardir/cksum` | Tied DBM file for checksum cache |
+| `$vardir/cksum` | Tied DBM file for checksum cache, by absolute path |
 | `$vardir/cf-flags` | Persistent flag overrides (key=value) |
 | `$vardir/session/` | Session state directories |
 | `$vardir/session/<id>/` | Per-session state |

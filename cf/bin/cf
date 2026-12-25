@@ -1771,10 +1771,12 @@ sub UntieCksum() {
     $cksum_lock = undef;
 }
 
-# Lookup checksum (and modtime) from checksum cache
+# Lookup checksum (and modtime) from checksum cache. Entries are kept by absolute
+# path, as the cache is shared by processes running in different directories.
 
 sub GetCksum($) {
     my ($path) = @_;
+    $path = AbsolutePath($path);
     TieCksum();
     return split(' ', $cksums{$path}, 2);
     # or use unpack() / pack ?
@@ -1784,6 +1786,7 @@ sub GetCksum($) {
 
 sub SetCksum($$$) {
     my ($path, $sum, $mtime) = @_;
+    $path = AbsolutePath($path);
     TieCksum();
     if (defined $sum) {
 	Debug("about to set cksum of $path to '$sum $mtime'");
@@ -1831,7 +1834,8 @@ sub PurgeCksum() {
     foreach my $path (@paths) {
 	my ($sum, $mtime) = split(' ', $cksums{$path}, 2);
 	my $fi = GetFileInfo($path);
-	unless ($fi->mtime == $mtime) {
+	# Older versions stored relative paths, which are never looked up now.
+	unless (IsAbsolute($path) && $fi->mtime == $mtime) {
 	    Debug("purging cksum for $path");
 	    delete $cksums{$path};
 	}
