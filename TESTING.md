@@ -17,13 +17,14 @@ cd cf/bin && prove -I. test-cf
 
 ## What test-cf covers
 
-`test-cf` runs 273 assertions (Test::More) covering core file operations:
+`test-cf` runs 279 assertions (Test::More) covering core file operations:
 
 - Session management (`GetSession`, old session cleanup)
 - Flag management (`SetFlags`, `CF_FLAGS` environment export)
 - Locking (`Cf::Lock` — acquisition, conflict, expiry, breaking,
   reused PIDs, entries from older versions)
-- `run()` — execution, dry-run, timeout, `-user` option (root only)
+- `run()` — execution, dry-run, timeout, `-user` option (root only), commands
+  that can't be started
 - `file()` — mode setting, `File::chmod` symbolic modes
 - `directory()` — creation, `-follow`/`-nofollow` link handling
 - `fix()` — recursive mode/dirmode

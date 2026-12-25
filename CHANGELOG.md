@@ -122,6 +122,11 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   filesystem) or with `tar` got default permissions. Copies now get the
   original's permissions and archives are 0600; both are private from creation.
   Backups that already exist are not changed.
+- **Failed command could leave a second `cf` running** (`cf/bin/cf`): if the
+  child forked by `run()` (or the `curl` fallback of `geturl`) could not start
+  its command, change directory or switch user, its error could be caught by an
+  `eval` in the calling code, and the child carried on with the parent's work.
+  The child now always reports the problem and exits with status 127.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

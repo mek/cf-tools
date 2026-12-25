@@ -123,7 +123,8 @@ once per day via `$vardir/session.cleanup`).
 ## Privilege model
 
 There is no privilege escalation machinery. No `sudo`, `doas`, `su`, or
-`pkexec` integration. `run()` forks and calls `exec(@args)` directly.
+`pkexec` integration. `run()` forks and calls `exec(@args)` directly
+(through `ExecChild()`, which never returns to the calling code).
 `BecomeUser()` is a downward-only move for the `-owner` option (set uid/gid to
 a less privileged user). Scope is implicit in the invoking uid.
 

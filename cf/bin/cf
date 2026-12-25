@@ -97,6 +97,7 @@ use File::Find;
 use IPC::Open2;
 use IPC::Open3;
 use IO::File;
+use POSIX ();
 
 BEGIN {
     use Exporter ();
@@ -2829,7 +2830,7 @@ sub GeturlCurl($;$) {
     my $pid = open(PIPE, "-|");
     if ($pid == 0) {
 	# child
-	exec('curl', '-fsS', $url) or die "can't exec curl: $!";
+	ExecChild(sub {}, 'curl', '-fsS', $url);
 	# NOTREACHED
     }
     # Parent
@@ -3314,6 +3315,23 @@ sub BecomeUser($) {
     $ENV{'LOGNAME'} = $user;
 }
 
+# Usage: ExecChild(SETUP, COMMAND [, ARG ..])
+# Replace a forked child with the command, after calling SETUP. Never returns and
+# never throws an exception: if one reached an eval in the calling code the child
+# would carry on as a second copy of cf. Uses _exit() as cleanup (locks,
+# temporary files, END blocks) belongs to the parent.
+
+sub ExecChild {
+    my ($setup, @args) = @_;
+    eval {
+	$setup->();
+	no warnings 'exec';	# we report failure ourselves
+	exec(@args) or die "can't exec $args[0]: $!\n";
+    };
+    print(STDERR $@);
+    POSIX::_exit(127);
+}
+
 # Run command as specified user. Throws exception if command fails.
 
 sub run {
@@ -3376,17 +3394,19 @@ sub run {
     } else {
 	# This is the child.
 
-	BecomeUser($user) if length($user);
-	if (length($dir)) {
-	    chdir($dir) or die "can't chdir to $dir: $!\n";
-	}
-	if ($sloppy_daemon) {
-	    # Disconnect stdio channels
-	    open(STDIN, '/dev/null') or die "can't read /dev/null: $!\n";
-	    open(STDOUT, '>/dev/null') or die "can't write to /dev/null: $!\n";
-	    open(STDERR, '>&STDOUT') or die "can't dup stdout: $!\n";
-	}
-	exec(@args) or die "cant exec: $!";
+	ExecChild(sub {
+	    BecomeUser($user) if length($user);
+	    if (length($dir)) {
+		chdir($dir) or die "can't chdir to $dir: $!\n";
+	    }
+	    if ($sloppy_daemon) {
+		# Disconnect stdio channels
+		open(STDIN, '/dev/null') or die "can't read /dev/null: $!\n";
+		open(STDOUT, '>/dev/null')
+			or die "can't write to /dev/null: $!\n";
+		open(STDERR, '>&STDOUT') or die "can't dup stdout: $!\n";
+	    }
+	}, @args);
     }
 }
 push(@EXPORT, '&run');

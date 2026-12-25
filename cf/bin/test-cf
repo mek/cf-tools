@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 273;
+use Test::More tests => 279;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1438,4 +1438,52 @@ EOF_M3SCRIPT
         ok(-f "$other/tree", "backup: directory is archived");
         is($perm->("$other/tree"), "0600", "backup: archive is private");
     }
+}
+
+# --- A child that can't start its command must not carry on as a second cf ---
+{
+    my $cf = Cf::AbsolutePath(dirname($0)."/cf");
+    my $log = "$tmpdir/child.log";
+
+    # Runs code in an eval, as callers do, and logs each process that gets past
+    # it. Separate process, so a runaway child can't repeat this test script.
+    my $survivors = sub {
+        my ($code) = @_;
+        unlink($log);
+        my $script = <<'SCRIPT';
+my ($cf, $log, $code) = @ARGV;
+defined(do $cf) or die "can't load cf: $@";
+sub note { open(my $fh, '>>', $log) or die $!; print $fh "@_\n"; close($fh) }
+my $rc = eval "$code; 1";
+note($rc ? "no error" : "caught error");
+END { note("end block") }
+SCRIPT
+        system($^X, '-e', $script, $cf, $log, $code);
+        return -f $log ? Cf::RawReadFile($log) : "";
+    };
+    my $once = "caught error\nend block\n";
+
+    # Hide the expected complaints from the children
+    open(my $olderr, '>&', \*STDERR) or die $!;
+    open(STDERR, '>', "$tmpdir/child.err") or die $!;
+    my %seen = (
+        "missing command" => $survivors->(
+            'Cf::run("/nonexistent/cmd", "arg")'),
+        "missing directory" => $survivors->(
+            'Cf::run(-chdir => "/nonexistent", "true")'),
+        "unknown user" => $survivors->(
+            'Cf::run(-user => "no_such_user_x", "true")'),
+        "missing curl" => $survivors->(
+            '$ENV{PATH} = "/nonexistent"; Cf::GeturlCurl("http://localhost/")'),
+    );
+    my $ok = $survivors->('Cf::run("true")');
+    open(STDERR, '>&', $olderr) or die $!;
+
+    foreach my $case (sort keys %seen) {
+        is($seen{$case}, $once, "child: $case - only the parent carries on");
+    }
+    is($ok, "no error\nend block\n", "child: working command is unaffected");
+    like(Cf::RawReadFile("$tmpdir/child.err"),
+        qr{can't exec /nonexistent/cmd: \S},
+        "child: reason for the failure is reported");
 }
