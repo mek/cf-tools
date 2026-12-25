@@ -245,6 +245,8 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - **AlmaLinux and Rocky Linux were not recognized** (`cf/bin/cf`): `getos` gave
   `redhat-unknown`. They are now `rhel` with their version, like CentOS.
   **Incompatible:** a module that checks for the name `redhat` there needs `rhel`.
+- **Tests of symbolic modes never ran** (`cf/bin/test-cf`): five were skipped even with
+  `File::chmod` installed.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

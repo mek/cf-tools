@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 533;
+use Test::More tests => 534;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -15,8 +15,10 @@ use File::Basename;
 use Cwd ();
 use Scalar::Util qw(refaddr);
 
-eval { require "File::chmod"; };
+eval { require File::chmod; };
 my $have_file_chmod = !$@;
+is($have_file_chmod ? 1 : 0, (grep { !ref && -e "$_/File/chmod.pm" } @INC) ? 1 : 0,
+    "File::chmod is found if it is installed");
 
 # Make sure we get a new session when running as other user
 delete $ENV{CF_SESSION};
