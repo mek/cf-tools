@@ -1,10 +1,38 @@
 # Status
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 ---
 
-## Session Handoff (2026-12-24) — READ THIS FIRST
+## rel tag fixes (2026-12-25) — latest unit
+
+**Authorization:** principal approved fixing both `rel` bugs, with regression
+tests, after a read-only audit. Local commit on `dev`; not pushed.
+
+| Bug | Fix |
+|---|---|
+| Retagging left the `TAG` symlink on the old release and put a stray link inside it (regression from `d3eb894`, which is on `origin/dev`) | Create a new link, then replace the old one with `rename(2)` |
+| `rel tag <unknown name>` set the tag to release 0 and exited 0 | Fail before changing anything |
+
+**Evidence:** with the new tests and the old `rel`, `sh test-rel` reported
+9 failures. With the fix: 41 passed, 0 failed. `perl -I. test-cf`: 234 ok.
+
+**Not verified:** macOS and BSD, and shells other than this machine's `sh`.
+
+**Known limits, not changed:**
+- Trees already tagged with the broken version keep a wrong symlink until the
+  tag is next set. Stray numeric links inside old releases need manual removal.
+- `rel sync` can miss an edit that keeps the file size and lands in the same
+  second as the previous sync (rsync quick check; also in the original script).
+- `rel clone <unknown name>` still creates an empty release.
+
+**Next (proposed):** principal to choose from the audit's engine findings. M6
+needs rescoping first: `yumpkg` watches `/var/lib/rpm/Packages`, which does
+not exist on Fedora 44. This supersedes the M6 recommendation below.
+
+---
+
+## Session Handoff (2026-12-24)
 
 ### Declaration (Intent & Authorization)
 

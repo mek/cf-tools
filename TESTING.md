@@ -99,7 +99,7 @@ File::chmod warning suppression).
 ## Testing rel (cf/bin/test-rel)
 
 `rel` is a POSIX sh script for release tree management. Tests are in
-`cf/bin/test-rel` (30 functional tests):
+`cf/bin/test-rel` (41 functional tests):
 
 ```sh
 cd cf/bin && sh test-rel
@@ -107,5 +107,6 @@ cd cf/bin && sh test-rel
 
 Covers: new, clone (hardlink verification), tag, lookup, sync, maintain,
 command injection prevention, error message routing (stderr vs stdout),
-paths with spaces, missing argument handling, and atomic symlink updates.
+paths with spaces, missing argument handling, retagging (the symlink moves to the new
+release, with no stray link in the old one), and rejection of unknown releases.
 Uses a scratch `RELDIR` — never touches real release trees.

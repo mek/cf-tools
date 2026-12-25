@@ -89,7 +89,8 @@ No public release has ever been made. This changelog begins at `Unreleased`.
     does not exist" to stdout, contaminating `$(...)` capture and breaking
     `expr` in callers. Now sends to stderr and returns 1.
   - **Non-atomic symlink update** (major): `Op_tag` used `rm -f` + `ln -s`
-    (two operations, tag missing between them). Now uses `ln -sf`.
+    (two operations, tag missing between them). Changed to `ln -sf`, which
+    introduced the regression fixed below.
   - **Unquoted variables** (major): ~15 instances fixed. Paths with spaces
     now work correctly (tested).
   - **Missing argument validation**: `-d`/`-c`/`--mindays`/`--mincount`
@@ -100,6 +101,15 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   - **`ls` parsing**: Added directory check before processing entries.
   - **`Age` function**: Quoted argument, explicit `// 0` for nonexistent
     files.
+- **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
+  `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
+  retagging left `TAG` on the old release and created a stray link inside it,
+  while `TAG.num` was updated. The link is now replaced with `rename(2)`.
+  Existing trees correct themselves the next time each tag is set; stray
+  numeric links inside old releases are not removed.
+- **`rel tag` accepted unknown releases** (`cf/bin/rel`): a mistyped name set
+  the tag to release 0 and exited 0. It now fails with "release does not
+  exist" and changes nothing.
 - **Missing `remove` operation in `aptpkg` and `yumpkg`** — `package/cf.pl`
   calls `$svc_realpkg->remove()` but neither module defined it, causing a
   crash on `package:remove` and `package:configure` with unwanted packages.
@@ -127,6 +137,7 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - **`cf/bin/test-rel`** — 30 functional tests for the `rel` release tool
   covering new/clone/tag/sync/lookup/maintain, injection prevention,
   error handling, paths with spaces, and maintain behavior.
+- 11 `test-rel` regression tests for retagging and unknown releases (30 → 41).
 - 5 quick win verification tests (Q3-Q6). Total: 163 Perl tests + 30 rel tests.
 - `AGENTS.md` — rules for AI agents working in this repository
 - `ARCHITECTURE.md` — package structure, module contract, state layout

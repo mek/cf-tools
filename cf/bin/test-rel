@@ -32,7 +32,7 @@ check() {
     fi
 }
 
-echo "1..30"
+echo "1..41"
 
 #--- Test: new creates release 1 ---
 result=$("$REL_SCRIPT" new)
@@ -118,11 +118,35 @@ fi
 result=$("$REL_SCRIPT" lookup prod)
 check "tag: custom name 'prod' points to 2" "$result" "2"
 
-#--- Test: retag is atomic (symlink replaced, not rm+ln) ---
+#--- Test: retag moves the tag and replaces the symlink ---
 "$REL_SCRIPT" tag 3 prod
 result=$("$REL_SCRIPT" lookup prod)
 check "tag: retag updates to 3" "$result" "3"
 [ -L "$RELDIR/prod" ] && ok "tag: symlink still valid after retag" || not_ok "tag: symlink still valid after retag"
+# The link must point at the new release. A plain `ln -sf` follows the old link
+# and creates a stray link inside the old release instead.
+check "tag: symlink points to new release after retag" "$(readlink "$RELDIR/prod")" "3"
+[ ! -L "$RELDIR/2/3" ] && ok "tag: no stray link inside old release" || not_ok "tag: no stray link inside old release"
+"$REL_SCRIPT" tag 2 prod
+check "tag: symlink follows rollback to older release" "$(readlink "$RELDIR/prod")" "2"
+"$REL_SCRIPT" tag 3 prod
+check "tag: no temporary files left behind" "$(ls -A "$RELDIR" | grep -i new || true)" ""
+
+#--- Test: tagging an unknown release fails and changes nothing ---
+if "$REL_SCRIPT" tag nosuchtag prod 2>"$SCRATCH/err"; then
+    not_ok "tag: unknown release name should fail"
+else
+    ok "tag: unknown release name exits non-zero"
+fi
+grep -q "release does not exist: nosuchtag" "$SCRATCH/err" \
+    && ok "tag: unknown release error on stderr" \
+    || not_ok "tag: unknown release error on stderr"
+check "tag: failed tag leaves number unchanged" "$("$REL_SCRIPT" lookup prod)" "3"
+check "tag: failed tag leaves symlink unchanged" "$(readlink "$RELDIR/prod")" "3"
+"$REL_SCRIPT" tag nosuchtag brandnew 2>/dev/null || true
+[ ! -e "$RELDIR/brandnew.num" ] && [ ! -L "$RELDIR/brandnew" ] && [ ! -e "$RELDIR/0" ] \
+    && ok "tag: failed tag creates no files" \
+    || not_ok "tag: failed tag creates no files"
 
 #--- Test: sync ---
 mkdir -p "$SCRATCH/src"
@@ -131,9 +155,16 @@ echo "v1" > "$SCRATCH/src/app.conf"
 result=$("$REL_SCRIPT" lookup staged)
 [ -n "$result" ] && [ "$result" != "0" ] && ok "sync: creates and tags release" || not_ok "sync: creates and tags release"
 [ -f "$RELDIR/$result/app.conf" ] && ok "sync: file synced" || not_ok "sync: file synced"
+# A second sync to the same tag must be visible through the symlink. The new
+# content differs in size because rsync skips same-size files whose times match
+# to the second.
+echo "v2 changed" > "$SCRATCH/src/app.conf"
+"$REL_SCRIPT" sync "$SCRATCH/src" staged staged
+check "sync: repeat sync visible through tag symlink" "$(cat "$RELDIR/staged/app.conf")" "v2 changed"
+check "sync: previous release keeps its content" "$(cat "$RELDIR/$result/app.conf")" "v1"
 
 #--- Test: maintain preserves tagged, removes untagged ---
-# Current tags: current→1, prod→3, staged→4. Release 2 is untagged.
+# Current tags: current→1, prod→3, staged→5. Releases 2 and 4 are untagged.
 "$REL_SCRIPT" maintain --mincount 0 --mindays 0
 [ -d "$RELDIR/1" ] && ok "maintain: tagged release 1 preserved" || not_ok "maintain: tagged release 1 preserved"
 [ -d "$RELDIR/3" ] && ok "maintain: tagged release 3 preserved" || not_ok "maintain: tagged release 3 preserved"
