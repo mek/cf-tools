@@ -42,7 +42,7 @@ cd cf/bin && prove -I. test-cf
 - `setline()` — line update, prepend, convergence, multi-match error
 - `writefile()` — create, update, convergence
 - Permissions kept by `setline()`, `deletelines()` and `writefile()`
-- `geturl()` — `file://` URL fetching, permissions
+- `geturl()` — `file://` URL fetching, permissions, retry after a failure
 - `deletelines()` / `str_deletelines()` — line removal, mode, convergence
 - `disable()` — log rotation, permission preservation
 - `get_uname()` — uname retrieval and `CF_UNAME` export
@@ -87,7 +87,7 @@ Four tests skip unless running as root (uid 0):
 
 ## Optional dependency skips
 
-- `File::chmod` — 5 tests skip if unavailable (symbolic mode tests)
+- `File::chmod` — 6 tests skip if unavailable (symbolic mode tests)
 - `String::CRC::Cksum` — 7 tests skip if unavailable (checksum comparison)
 
 ## Missing dependency failure mode
@@ -100,8 +100,8 @@ If `File::Temp` is unavailable, the test script fails at compile time.
 ## Current baseline (2026-12-25, Perl 5.42.3, Fedora 44)
 
 ```
-450 tests, 450 ok, 0 failures
-17 skips: 4 "not root", 5 "no File::chmod", 7 "no String::CRC::Cksum",
+457 tests, 457 ok, 0 failures
+18 skips: 4 "not root", 6 "no File::chmod", 7 "no String::CRC::Cksum",
           1 "not a debian platform"
 ```
 

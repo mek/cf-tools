@@ -210,7 +210,8 @@ and have not been reproduced.
 - A cached checksum is trusted while the modification time is unchanged.†
 - With `BerkeleyDB`, two processes may be able to take the same lock.†
 - `--log syslog:FACILITY` makes `cf` commands started by `cf` fail.
-- A failed `geturl` leaves a temporary file that blocks another try for 60 seconds.
+- A `copy` that fails its check (`-verify`, or a changed size) leaves a temporary file
+  that blocks another try for 60 seconds.†
 - `testmod NAME` ignores the name and tests nothing.
 - `helpmodules` never shows descriptions, even for modules with a `#BRIEF:` line.
 - `setline` on an empty file leaves a blank first line.

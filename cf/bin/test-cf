@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 450;
+use Test::More tests => 457;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2398,4 +2398,28 @@ EOF
         copy(-mode => "g+w", "$dir/public", "$dir/symbolic");
         is($perm->("$dir/symbolic"), "664", "copy private: symbolic mode of a new file");
     }
+}
+
+# --- geturl: retry after a failure ---
+{
+    my $dir = "$tmpdir/geturlretry";
+    mkdir($dir) or die $!;
+    foreach my $exists (0, 1) {
+        my $what = $exists ? "existing file" : "new file";
+        my ($src, $dest) = ("$dir/src$exists", "$dir/dest$exists");
+        Cf::RealWriteFile($dest, "old") if $exists;
+        eval { geturl("file://$src", $dest) };
+        like($@, qr/failed to copy/, "geturl retry: failure is reported ($what)");
+        is(join(" ", grep { /cfnew/ } Cf::ReadDir($dir)), "",
+            "geturl retry: no temporary file is left ($what)");
+        Cf::RealWriteFile($src, "fetched");
+        eval { geturl("file://$src", $dest) };
+        is($@ . Cf::ReadFile($dest), "fetched", "geturl retry: works at once ($what)");
+    }
+
+    # A temporary file of another cf is still respected
+    Cf::RealWriteFile("$dir/busy-cfnew", "theirs");
+    eval { geturl("file://$dir/src0", "$dir/busy") };
+    ok($@ =~ /recent temp file/ && -f "$dir/busy-cfnew",
+        "geturl retry: temporary file of another process is left alone");
 }

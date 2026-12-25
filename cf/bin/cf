@@ -2753,7 +2753,7 @@ sub geturl {
     # WriteFile). Uses umask as some ways to download create their own file.
     my $private = !$update || (defined $opts{MODE}
 	    && ($replacing || $opts{MODE} =~ /^\d/));
-    my $code = WithPrivateUmask($private, sub {
+    my $code = eval { WithPrivateUmask($private, sub {
 	if (defined $mtime) {
 	    # Destination exists - set temp file mtime so Geturl can
 	    # use If-Modified-Since appropriately
@@ -2761,7 +2761,12 @@ sub geturl {
 	    utime(time(), $mtime, $temp) or die $!;
 	}
 	return Geturl($url, $temp);
-    });
+    }) };
+    if (my $err = $@) {
+	# Don't leave a temp file that blocks another try
+	unlink($temp);
+	die $err;
+    }
 
     if ($code == "304") {
 	# URL is not modified

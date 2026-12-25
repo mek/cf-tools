@@ -4,12 +4,35 @@ Last updated: 2026-12-25
 
 ---
 
-## Module names and operations (2026-12-25) — latest unit
+## CF_HOST, private copies, geturl retry (2026-12-25) — latest unit
+
+**Authorization:** principal approved these three fixes with regression tests. One
+local commit each on `dev`, not pushed.
+
+| Bug | Fix |
+|---|---|
+| `CF_HOST` was saved, so later runs used the wrong host's configuration | Applies to one run. The `host` file is only written with the system's own name |
+| Temporary copy made by `copy` and `rcopy` was readable by others | Private until its final mode is set |
+| Failed `geturl` left a temporary file, blocking another try for 60 seconds | Removed on failure |
+
+A wrong name that an older version saved stays in the `host` file until edited.
+
+**Evidence:** `perl -I. test-cf` 457 ok, 0 failures; the new tests against the old
+code: 9 failures. `sh test-rel` 41 passed; `perl -wc cf/bin/cf` 0 warnings.
+
+**Not verified:** as root. A symbolic `-mode` for a new file needs `File::chmod`, which
+is not installed here, so that test is skipped.
+
+**Next (proposed):** choose from the known issues in `ROADMAP.md`.
+
+---
+
+## Module names and operations (2026-12-25)
 
 **Authorization:** principal approved refusing paths as module names, and asked that
 only things like `cf brew:install curl` can be run. The second was taken to mean:
-only operations that a module registers. One local commit each on `dev`, not pushed;
-nor is the commit of the unit below.
+only operations that a module registers. One commit each on `dev`, pushed with
+approval, as was the commit of the unit below.
 
 **Incompatible:** external modules must register operations that are used from the
 command line. Modules in subdirectories (`cf require dir/module`) no longer load.
