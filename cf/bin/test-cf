@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 521;
+use Test::More tests => 526;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2588,10 +2588,13 @@ EOF
     package AptpkgTest;
     use strict;
     our ($dpkgdir, $installed_mtime, %installed, @command) = ("/nonexistent", -1);
-    sub get_options { return @_ }
+    our ($native_arch, @runs);
+    sub get_options { return grep { $_ ne "--" } @_ }
     sub fileinfo { return Cf::fileinfo(@_) }
+    sub updating { return 0 }
+    sub run { push(@runs, "@_") }
     # From dpkg on Ubuntu 22.04, shortened
-    sub read_command { @command = @_; return <<'EOF' }
+    sub read_command { return "amd64\n" if "@_" eq "dpkg --print-architecture"; @command = @_; return <<'EOF' }
 Desired=Unknown/Install/Remove/Purge/Hold
 | Status=Not/Inst/Conf-files/Unpacked/halF-conf/Half-inst/trig-aWait/Trig-pend
 |/ Err?=(none)/Reinst-required (Status,Err: uppercase=bad)
@@ -2601,14 +2604,26 @@ un  acl                         <none>                                  <none>  
 ii  adduser                     3.118ubuntu5                            all          add and remove users and groups
 rc  oldpkg                      1.0                                     all          removed, ii  but not purged
 ii  libc6:amd64                 2.35-0ubuntu3                           amd64        GNU C Library: Shared libraries
+ii  zlib1g:i386                 1:1.2.11                                i386         compression library - runtime
 EOF
     my $source = Cf::RawReadFile(main::dirname($0) . "/../lib/cf/aptpkg/cf.pl");
-    my ($sub) = ($source =~ /^(sub is_installed\b.*?^\}\n)/ms);
-    eval("$sub 1") or die $@;
+    my $subs = join("", map { $source =~ /^(sub $_\b.*?^\}\n)/ms ? $1 : "" }
+        qw(PackageKey is_installed install remove));
+    eval("$subs 1") or die $@;
     main::ok(is_installed("adduser") && !is_installed("acl") && !is_installed("oldpkg"),
         "aptpkg: installed packages");
-    main::is(join(" ", sort keys %installed), "adduser libc6:amd64", "aptpkg: nothing else is listed");
+    main::is(join(" ", sort keys %installed), "adduser libc6 zlib1g:i386", "aptpkg: nothing else is listed");
     main::is(join("|", @command), "dpkg|-l|*", "aptpkg: command");
+    main::ok(is_installed("libc6") && is_installed("libc6:amd64"),
+        "aptpkg: installed package that is listed with its architecture");
+    main::ok(!is_installed("zlib1g") && is_installed("zlib1g:i386") && !is_installed("libc6:i386"),
+        "aptpkg: other architectures are different packages");
+    install("libc6", "libc6:amd64");
+    main::is(join("|", @runs), "", "aptpkg: package listed with its architecture is not installed again");
+    remove("libc6");
+    main::is($runs[0], "apt-get -y --purge remove libc6",
+        "aptpkg: package listed with its architecture is removed");
+    main::ok(!is_installed("libc6") && !is_installed("libc6:amd64"), "aptpkg: dry run remembers the removal");
 }
 
 # --- script modules are deprecated ---

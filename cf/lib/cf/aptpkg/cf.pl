@@ -16,6 +16,9 @@ my %installed = ();
 # Timestamp when $isntalled was collected.
 my $installed_mtime = -1;
 
+# Architecture of this system, once it is known.
+my $native_arch;
+
 #----
 # Public operations
 
@@ -47,7 +50,7 @@ sub install {
 	run('apt-get', '-y', 'install', @wanted);
 	if (!updating()) {
 	    foreach my $pkg (@wanted) {
-		$installed{$pkg} = 1;
+		$installed{PackageKey($pkg)} = 1;
 	    }
 	}
     }
@@ -58,7 +61,7 @@ sub install {
 	run('apt-get', '-y', 'clean');
 	if (!updating()) {
 	    foreach my $pkg (@unwanted) {
-		delete $installed{$pkg};
+		delete $installed{PackageKey($pkg)};
 	    }
 	}
     }
@@ -82,6 +85,21 @@ sub configure {
     install('--', split(':', $required));
 }
 
+# Get key of a package in %installed. Some packages are listed with their
+# architecture, such as "libc6:amd64". It can be left out if it is the one of this
+# system, but "libc6:i386" is a different package there.
+sub PackageKey {
+    my ($pkg) = @_;
+    if ($pkg =~ /^(.+):([^:]+)$/) {
+	my ($name, $arch) = ($1, $2);
+	if (!defined $native_arch) {
+	    ($native_arch) = split(" ", read_command('dpkg', '--print-architecture'));
+	}
+	return $name if $arch eq $native_arch;
+    }
+    return $pkg;
+}
+
 sub is_installed {
     my ($o, $pkg) = get_options({}, @_);
 
@@ -90,13 +108,13 @@ sub is_installed {
 	my $out = read_command('dpkg', '-l', '*');
 	foreach my $line (split("\n", $out)) {
 	    # Installed packages have status "ii"
-	    $installed{$1} = 1 if $line =~ /^ii\s+(\S+)/;
+	    $installed{PackageKey($1)} = 1 if $line =~ /^ii\s+(\S+)/;
 	}
 	$installed_mtime = $dpkg_mtime;
     }
 
     # Return true if package list has line matching desired packages.
-    return ($installed{$pkg});
+    return ($installed{PackageKey($pkg)});
 }
 boolean_op('is_installed');
 

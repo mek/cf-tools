@@ -238,6 +238,10 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   that file is not used any more, and gives a warning.
 - Documented that `package` installs both its own `required` packages and those of the
   real package module. This was undecided, and is intended.
+- **`aptpkg` missed packages listed with an architecture** (`cf/lib/cf/aptpkg/cf.pl`):
+  `dpkg` lists many libraries as `NAME:ARCH`, such as `libc6:amd64`. They were installed
+  again in every run, and never removed. Both `NAME` and `NAME:ARCH` work now. Another
+  architecture than that of the system must be given.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,
