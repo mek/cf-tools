@@ -216,7 +216,6 @@ and have not been reproduced.
 - With `BerkeleyDB`, two processes may be able to take the same lock.†
 - A flag set to `0` is not passed to child processes, so they use the default. Matters
   for `LOCK_WAIT=0`.†
-- `testmod NAME` ignores the name and tests nothing.
 - `helpmodules` never shows descriptions, even for modules with a `#BRIEF:` line.
 - `setline` on an empty file leaves a blank first line.
 - `--help` exits with status 1.

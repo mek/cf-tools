@@ -60,6 +60,7 @@ cd cf/bin && prove -I. test-cf
 - Script modules — deprecation warning, settings from `init.sh`
 - `temp` — which files are removed, links and replaced directories, refused settings
 - `package:maint` and `upgrade` — commands and settings, with fakes
+- `testmod` — given modules, or all
 - `maint` — which modules run, failures, dry run, and the lock shared with `all`
 - Module names — paths are refused
 - Module operations — only registered ones run, and each module registers its own
@@ -114,7 +115,7 @@ RHEL or Fedora, `dnf install perl` installs all of them. `test-rel` needs `rsync
 ## Current baseline (2026-12-25, Perl 5.42.3, Fedora 44)
 
 ```
-595 tests, 595 ok, 0 failures
+600 tests, 600 ok, 0 failures
 18 skips: 4 "not root", 6 "no File::chmod", 7 "no String::CRC::Cksum",
           1 "not a debian platform"
 ```

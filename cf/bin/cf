@@ -669,21 +669,23 @@ sub get_module {
 }
 push(@EXPORT, '&get_module');
 
+# Check that modules can be loaded (default is all modules)
 sub testmod {
     my ($optref, @modules) = get_options({}, @_);
-    my %modname = ();
-    foreach my $base (GetPath()) {
-        if (scalar(@modules) == 0) {
-            foreach my $script (
-                    glob("$base/*/cf.pl"),
-                    glob("$base/*/configure.pl"),
-                    glob("$base/*/configure"),
-                    ) {
-                $modname{basename(dirname($script))} = 1;
-            }
-        }
+    if (!@modules) {
+	my %modname = ();
+	foreach my $base (GetPath()) {
+	    foreach my $script (
+		    glob("$base/*/cf.pl"),
+		    glob("$base/*/configure.pl"),
+		    glob("$base/*/configure"),
+		    ) {
+		$modname{basename(dirname($script))} = 1;
+	    }
+	}
+	@modules = sort(keys(%modname));
     }
-    foreach my $mod (keys(%modname)) {
+    foreach my $mod (@modules) {
 	GetModule($mod);
     }
 }

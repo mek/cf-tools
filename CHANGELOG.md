@@ -256,6 +256,8 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   directories listed in its setting `dirs`. Nothing is listed by default.
 - **`aptpkg` did not notice removed packages** (`cf/lib/cf/aptpkg/cf.pl`) until the next
   run, so installing one again in the same run did nothing.
+- **`cf testmod NAME` tested nothing** (`cf/bin/cf`), and always succeeded. It now loads
+  the given modules, and fails if one is broken or unknown.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 595;
+use Test::More tests => 600;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -3088,4 +3088,25 @@ EOF
     like(Cf::RawReadFile("$dir/messages"), qr{alias/t is really \Q$t\E - use that instead},
         "temp: directory behind a link is refused");
     is($files->(), $all, "temp: and nothing is removed there");
+}
+
+# --- testmod: checks the given modules, or all ---
+{
+    my $dir = "$tmpdir/testmods";
+    mkdir($_) or die $! foreach ($dir, "$dir/good", "$dir/bad");
+    Cf::RealWriteFile("$dir/good/cf.pl", "print qq(loaded good\\n); sub configure { }");
+    Cf::RealWriteFile("$dir/bad/cf.pl", "sub configure {");
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    my $run = sub {
+        local %ENV = (%ENV, CF_PATH => $dir, CF_HOST => "h",
+            CF_VARDIR => "$dir/var", CF_FLAGS => "");
+        delete $ENV{CF_SESSION};
+        my $out = `$^X $cf testmod @_ 2>&1`;
+        return ($? ? "failed" : "ok") . " $out";
+    };
+    like($run->("good"), qr/^ok .*loaded good\n$/s, "testmod: good module is loaded");
+    like($run->("bad"), qr/^failed .*while loading .*bad\/cf\.pl/s, "testmod: broken module is an error");
+    like($run->("nosuch"), qr/^failed .*unknown module: nosuch/s, "testmod: unknown module is an error");
+    like($run->("good", "bad"), qr/^failed (?=.*loaded good).*while loading/s, "testmod: all given modules are checked");
+    like($run->(), qr/^failed .*while loading .*bad\/cf\.pl/s, "testmod: default is all modules");
 }
