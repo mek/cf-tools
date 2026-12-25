@@ -205,7 +205,6 @@ Left over from the audit of 2026-12-25. Items marked † are from reading the co
 and have not been reproduced.
 
 **`cf/bin/cf`**
-- `copy` of a private file has a readable temporary copy until its mode is set.†
 - The `_checksum` lock is kept until `cf` exits or starts a command, so a second
   `cf` copying files fails if that takes longer than `LOCK_WAIT`.†
 - A cached checksum is trusted while the modification time is unchanged.†

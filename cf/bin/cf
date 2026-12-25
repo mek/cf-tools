@@ -1085,6 +1085,21 @@ sub KeepAttrs($$$) {
     return (undef, $gid, $perm);
 }
 
+# Usage: WithPrivateUmask(PRIVATE, CODE)
+# Run code and return its (scalar) result. If PRIVATE is true then files that it
+# creates can only be read by their owner.
+
+sub WithPrivateUmask($$) {
+    my ($private, $code) = @_;
+    my $oldmask = umask();
+    umask(077) if $private;
+    my $rv = eval { $code->() };
+    my $err = $@;
+    umask($oldmask);
+    die $err if $err;
+    return $rv;
+}
+
 # Usage: KeepFileAttrs(PATH, OPTS_REF)
 # If PATH is a file that will be replaced, add its owner, group and mode to the
 # options, except for those already there. Returns true if it is. Uses stat() as
@@ -2338,7 +2353,8 @@ sub CopyFile {
 	return if ($opts{REMOTE_DEST});
 
 	if ($opts{REMOTE_SRC}) {
-	    Geturl($srcpath, MakeFake($destpath));
+	    my $fake = MakeFake($destpath);
+	    WithPrivateUmask(1, sub { Geturl($srcpath, $fake) });
 	} else {
 	    SetFake($destpath, $srcpath);
 	}
@@ -2359,13 +2375,18 @@ sub CopyFile {
     # Safe copy (copy to temp and then move into place)
     my $temp = TempName($destpath, %opts);
 
+    # Keep content private until MoveTemp() sets the final mode. Can't do that
+    # if the mode is relative to the temp file's own mode.
+    my $private = ($opts{MODE} =~ /^\d/ || -e $destpath);
     eval {
-	if ($opts{REMOTE_SRC}) {
-	    Geturl($srcpath, $temp);
-	} else {
-	    File::Copy::copy($srcpath, $temp)
-		or die "can't copy from $srcpath: $!\n";
-	}
+	WithPrivateUmask($private, sub {
+	    if ($opts{REMOTE_SRC}) {
+		Geturl($srcpath, $temp);
+	    } else {
+		File::Copy::copy($srcpath, $temp)
+		    or die "can't copy from $srcpath: $!\n";
+	    }
+	});
     };
     if (my $err = $@) {
 	unlink($temp);
@@ -2732,20 +2753,15 @@ sub geturl {
     # WriteFile). Uses umask as some ways to download create their own file.
     my $private = !$update || (defined $opts{MODE}
 	    && ($replacing || $opts{MODE} =~ /^\d/));
-    my $oldmask = umask();
-    umask(077) if $private;
-    my $code = eval {
+    my $code = WithPrivateUmask($private, sub {
 	if (defined $mtime) {
 	    # Destination exists - set temp file mtime so Geturl can
 	    # use If-Modified-Since appropriately
 	    RealWriteFile($temp, "");
 	    utime(time(), $mtime, $temp) or die $!;
 	}
-	Geturl($url, $temp);
-    };
-    my $err = $@;
-    umask($oldmask);
-    die $err if $err;
+	return Geturl($url, $temp);
+    });
 
     if ($code == "304") {
 	# URL is not modified

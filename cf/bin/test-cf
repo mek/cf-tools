@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 443;
+use Test::More tests => 450;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2343,4 +2343,59 @@ EOF
     unlink("$dir/var/host");
     $host->("other");
     ok(!-e "$dir/var/host", "CF_HOST: is not saved on first use either");
+}
+
+# --- copy: temporary copy of a private file ---
+{
+    my $dir = "$tmpdir/copyprivate";
+    mkdir($dir) or die $!;
+    my $perm = sub { return sprintf("%03o", (CORE::stat($_[0]))[2] & 07777) };
+    my $put = sub {
+        my ($name, $mode, $time) = @_;
+        Cf::RealWriteFile("$dir/$name", "content of $name");
+        chmod($mode, "$dir/$name") or die $!;
+        utime($time, $time, "$dir/$name") or die $!;
+    };
+    # See how readable the copy is right after it is written
+    my $during;
+    my $real = \&File::Copy::copy;
+    no warnings 'redefine';
+    local *File::Copy::copy = sub {
+        my $rv = $real->(@_);
+        $during = $perm->($_[1]);
+        return $rv;
+    };
+    use warnings 'redefine';
+
+    $put->("private", 0600, 1e9);
+    $put->("public", 0644, 1e9);
+    copy("$dir/private", "$dir/new");
+    is("$during " . $perm->("$dir/new"), "600 600", "copy private: new file");
+    $put->("old", 0644, 9e8);
+    copy("$dir/private", "$dir/old");
+    is("$during " . $perm->("$dir/old") . " " . Cf::ReadFile("$dir/old"),
+        "600 600 content of private", "copy private: replaced file");
+    copy(-mode => "640", "$dir/public", "$dir/mode");
+    is("$during " . $perm->("$dir/mode"), "600 640", "copy private: with -mode");
+    copy("$dir/public", "$dir/pubcopy");
+    is($perm->("$dir/pubcopy"), "644", "copy private: public file stays public");
+
+    # Remote source, which is downloaded
+    mkdir("$dir/tree") or die $!;
+    $put->("tree/f", 0600, 1e9);
+    Cf::toc("$dir/tree");
+    rcopy(-recurse => 9, "file://$dir/tree", "$dir/rdest");
+    is("$during " . $perm->("$dir/rdest/f"), "600 600", "copy private: rcopy");
+
+    my $mask = umask(022);
+    copy("$dir/private", "$dir/masktest");
+    eval { copy("$dir/private", "/dev/null/x") };
+    is(sprintf("%03o", umask($mask)), "022", "copy private: umask is restored");
+
+    SKIP: {
+        eval { require File::chmod };
+        skip("no File::chmod", 1) if $@;
+        copy(-mode => "g+w", "$dir/public", "$dir/symbolic");
+        is($perm->("$dir/symbolic"), "664", "copy private: symbolic mode of a new file");
+    }
 }
