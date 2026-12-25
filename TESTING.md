@@ -17,7 +17,7 @@ cd cf/bin && prove -I. test-cf
 
 ## What test-cf covers
 
-`test-cf` runs 328 assertions (Test::More) covering core file operations:
+`test-cf` runs 335 assertions (Test::More) covering core file operations:
 
 - Session management (`GetSession`, old session cleanup)
 - Flag management (`SetFlags`, `CF_FLAGS` environment export)
@@ -36,7 +36,7 @@ cd cf/bin && prove -I. test-cf
 - `Backup()` — file and directory backup, permissions of backups
 - `copy()` — mode, checksum convergence, dry-run, recursion, hardlink,
   softlink, delete, temp file conflict detection
-- `rcopy()` — remote copy within tree, purge, perms
+- `rcopy()` — remote copy within tree, purge, perms, MD5 comparison and verify
 - `IsExcluded()` — include/exclude glob patterns (14 assertions)
 - `tidy()` — file removal, recursion limits, rmdir
 - `setline()` — line update, prepend, convergence, multi-match error

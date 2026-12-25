@@ -167,6 +167,11 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - **`read_command` failed on large output** (`cf/bin/cf`): it stopped reading
   after 100,000 bytes, which usually made the command fail. `yumpkg`, `aptpkg`
   and `brew` read the list of installed packages this way. There is no limit now.
+- **MD5 `rcopy` never matched** (`cf/bin/cf`): digests from a table of contents
+  were compared without decoding them. `rcopy -copytype md5` copied every file
+  each time, and `-verify md5` always failed.
+- **MD5 copy of an empty file crashed** (`cf/bin/cf`) if the destination did not
+  exist yet, for `copy` and `rcopy`.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

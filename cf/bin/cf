@@ -2267,7 +2267,7 @@ sub CopyFile {
     # Check if source and destination differ - first compare file sizes for
     # a real quick check.
 
-    my $same = ( $di && $si->size == $di->size );
+    my $same = ( $di->exist() && $si->size == $di->size );
     if ($same) {
 	if ( $compare eq 'MD5' ) {
 	    $same = (MD5($srcpath) eq MD5($destpath));
@@ -3032,7 +3032,8 @@ sub LoadTOC($$$) {
 	    } elsif ($key eq 'cksum') {
 		$fi->cksum($val);
 	    } elsif ($key eq 'md5') {
-		$fi->md5($val);
+		# Encoded, as it is a binary digest
+		$fi->md5(Decode($val));
 	    }
 	}
 

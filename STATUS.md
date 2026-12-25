@@ -4,12 +4,41 @@ Last updated: 2026-12-25
 
 ---
 
-## Checksum cache, purge and account names (2026-12-25) — latest unit
+## read_command and MD5 rcopy (2026-12-25) — latest unit
+
+**Authorization:** principal approved both fixes with regression tests. One
+local commit each on `dev`. Not pushed: these, the three commits of the unit
+below, and the `run -timeout` fix.
+
+| Bug | Fix |
+|---|---|
+| `read_command` failed when output passed 100,000 bytes | Read all of it |
+| MD5 digests from a table of contents were not decoded, so never matched | Decode them in `LoadTOC` |
+| MD5 copy of an empty file to a new destination crashed | Don't compare with a destination that doesn't exist |
+
+**Evidence:** new tests against the old engine: 9 failures. With the fixes:
+`perl -I. test-cf` 335 ok, 0 failures; `sh test-rel` 41 passed;
+`perl -wc cf/bin/cf` 0 warnings.
+
+**Not verified:** `rcopy` over HTTP (tests use `file://`), the package modules
+themselves, macOS and BSD.
+
+**Known limit, not changed:** `read_command` still goes through the shell (open
+decision E2).
+
+**Next (proposed):** all critical, high and listed medium audit findings are
+fixed. Next is documentation: stale statements, dropping E1 from `ROADMAP.md`
+(ordinary lookups are not cached, so it does not exist), missing reference
+material. Then rescope M6.
+
+---
+
+## Checksum cache, purge and account names (2026-12-25)
 
 **Authorization:** principal approved the checksum cache and `account` fixes
 with regression tests. The `purge` bug was found while testing the first and
 fixed with it, as clearing old cache entries depends on it. Three local commits
-on `dev`; not pushed, nor is the `run -timeout` fix below.
+on `dev`.
 
 | Bug | Fix |
 |---|---|

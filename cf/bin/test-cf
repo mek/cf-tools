@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 328;
+use Test::More tests => 335;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1820,4 +1820,48 @@ SCRIPT
     is(eval { read_command('true') }, "", "read_command: no output is empty");
     eval { read_command('false') };
     like($@, qr/command failed/, "read_command: failure is still reported");
+}
+
+# --- rcopy with MD5 checksums ---
+{
+    my $src = "$tmpdir/md5src";
+    my $dest = "$tmpdir/md5dest";
+    my @opts = (-recurse => 9, -copytype => 'md5');
+    my $time = time() - 86400;
+    my $put = sub {
+        my ($name, $content) = @_;
+        Cf::RealWriteFile("$src/$name", $content);
+        utime($time, $time, "$src/$name") or die $!;
+    };
+    my $read = sub { return -f $_[0] ? Cf::RawReadFile($_[0]) : "missing" };
+    $put->("f$_", "content $_") foreach 1 .. 5;
+    $put->("empty", "");
+    toc(-field => 'md5', $src);
+
+    eval { rcopy(@opts, -verify => 'md5', "file://$src", $dest) };
+    is($@, "", "rcopy md5: copy with verify works");
+    is($read->("$dest/f3"), "content 3\n", "rcopy md5: file is copied");
+    ok(-f "$dest/empty" && -z _, "rcopy md5: empty file is copied");
+
+    my $before = changes();
+    eval { rcopy(@opts, "file://$src", $dest) };
+    is($@ . changes($before), "0", "rcopy md5: unchanged files are not copied again");
+
+    # Same size and time, so only the checksum shows the change
+    $put->("f3", "CONTENT 3");
+    toc(-field => 'md5', $src);
+    $before = changes();
+    eval { rcopy(@opts, "file://$src", $dest) };
+    is($read->("$dest/f3") . changes($before), "CONTENT 3\n1",
+        "rcopy md5: only the changed file is copied");
+
+    # Source no longer matches its table of contents
+    $put->("f4", "CONTENT 4");
+    eval { rcopy(-recurse => 9, -verify => 'md5', "file://$src", "$dest-2") };
+    like($@, qr/f4 changed during copy/, "rcopy md5: verify catches a mismatch");
+
+    # Same crash for a local copy
+    eval { copy(-copytype => 'md5', "$src/empty", "$tmpdir/md5empty") };
+    ok($@ eq "" && -f "$tmpdir/md5empty", "copy md5: empty file is copied")
+        or diag($@);
 }
