@@ -34,7 +34,7 @@ cd cf/bin && prove -I. test-cf
 - `read_command()` — large and empty output, failure
 - `purge()` — obsolete checksum and backup entries
 - `Backup()` — file and directory backup, permissions of backups
-- `copy()` — mode, privacy of the temporary copy, checksum convergence, dry-run, recursion, hardlink,
+- `copy()` — mode, privacy of the temporary copy, retry after a failed check, checksum convergence, dry-run, recursion, hardlink,
   softlink, delete, temp file conflict detection
 - `rcopy()` — remote copy within tree, purge, perms, MD5 comparison and verify
 - `IsExcluded()` — include/exclude glob patterns (14 assertions)
@@ -100,7 +100,7 @@ If `File::Temp` is unavailable, the test script fails at compile time.
 ## Current baseline (2026-12-25, Perl 5.42.3, Fedora 44)
 
 ```
-457 tests, 457 ok, 0 failures
+463 tests, 463 ok, 0 failures
 18 skips: 4 "not root", 6 "no File::chmod", 7 "no String::CRC::Cksum",
           1 "not a debian platform"
 ```

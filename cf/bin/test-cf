@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 457;
+use Test::More tests => 463;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2422,4 +2422,37 @@ EOF
     eval { geturl("file://$dir/src0", "$dir/busy") };
     ok($@ =~ /recent temp file/ && -f "$dir/busy-cfnew",
         "geturl retry: temporary file of another process is left alone");
+}
+
+# --- copy: retry after a failed check ---
+{
+    my $dir = "$tmpdir/copyverify";
+    mkdir($dir) or die $!;
+    Cf::RealWriteFile("$dir/src", "right content");
+
+    # Damage the copy, as if the source changed meanwhile
+    my $damage;
+    my $real = \&File::Copy::copy;
+    no warnings 'redefine';
+    local *File::Copy::copy = sub {
+        my $rv = $real->(@_);
+        Cf::RealWriteFile($_[1], $damage) if defined $damage;
+        return $rv;
+    };
+    use warnings 'redefine';
+
+    foreach my $case (["content", "wrong content", qr/src changed during copy/],
+            ["size", "x", qr/size changed during copy/]) {
+        my ($what, $content, $message) = @$case;
+        my $dest = "$dir/dest-$what";
+        Cf::RealWriteFile($dest, "old");
+        $damage = $content;
+        eval { copy(-verify => 'md5', "$dir/src", $dest) };
+        like($@, $message, "copy retry: changed $what is reported");
+        is(join(" ", grep { /cfnew/ } Cf::ReadDir($dir)) . Cf::ReadFile($dest), "old",
+            "copy retry: no temporary file is left, old file is kept ($what)");
+        $damage = undef;
+        eval { copy(-verify => 'md5', "$dir/src", $dest) };
+        is($@ . Cf::ReadFile($dest), "right content", "copy retry: works at once ($what)");
+    }
 }

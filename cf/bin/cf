@@ -2378,6 +2378,7 @@ sub CopyFile {
     # Keep content private until MoveTemp() sets the final mode. Can't do that
     # if the mode is relative to the temp file's own mode.
     my $private = ($opts{MODE} =~ /^\d/ || -e $destpath);
+    my $ti;
     eval {
 	WithPrivateUmask($private, sub {
 	    if ($opts{REMOTE_SRC}) {
@@ -2387,34 +2388,35 @@ sub CopyFile {
 		    or die "can't copy from $srcpath: $!\n";
 	    }
 	});
+
+	unless ($newtime) {
+	    my $mtime = $si->mtime;
+	    utime(time(), $mtime, $temp) or die "can't set time on $temp";
+	}
+
+	# verify copy - always verify size, optionally validate content.
+	$ti = GetFileInfo($temp);
+	die "size changed during copy of $srcpath"
+		unless $ti->size == $si->size;
+	if ($verify ne 'NONE') {
+	    # verify content
+	    my $same;
+	    if ( $verify eq 'MD5' ) {
+		$same = (MD5($srcpath) eq MD5($temp));
+	    } elsif ( $verify eq 'CKSUM' ) {
+		$same = (Cksum($srcpath) eq Cksum($temp));
+	    } elsif ( $verify eq 'BINARY' ) {
+		$same = (compare($srcpath, $temp) == 0);
+	    } else {
+		die "unknown verification method: $verify";
+	    }
+	    die "$srcpath changed during copy" unless $same;
+	}
     };
     if (my $err = $@) {
+	# Don't leave a temp file that blocks another try
 	unlink($temp);
 	die $err;
-    }
-
-    unless ($newtime) {
-	my $mtime = $si->mtime;
-	utime(time(), $mtime, $temp) or die "can't set time on $temp";
-    }
-
-    # verify copy - always verify size, optionally validate content.
-    my $ti = GetFileInfo($temp);
-    die "size changed during copy of $srcpath"
-	    unless $ti->size == $si->size;
-    if ($verify ne 'NONE') {
-	# verify content
-	my $same;
-	if ( $verify eq 'MD5' ) {
-	    $same = (MD5($srcpath) eq MD5($temp));
-	} elsif ( $verify eq 'CKSUM' ) {
-	    $same = (Cksum($srcpath) eq Cksum($temp));
-	} elsif ( $verify eq 'BINARY' ) {
-	    $same = (compare($srcpath, $temp) == 0);
-	} else {
-	    die "unknown verification method: $verify";
-	}
-	die "$srcpath changed during copy" unless $same;
     }
 
     # Override RECURSE option - want just this file checke even if copy

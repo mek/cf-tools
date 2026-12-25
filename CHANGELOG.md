@@ -211,6 +211,8 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   temporary copy until its mode was set. It is private from the start now.
 - **Failed `geturl` blocked the next try** (`cf/bin/cf`): it left a temporary file, which
   stopped others for 60 seconds.
+- **Failed `copy` check blocked the next try** (`cf/bin/cf`): if `-verify` failed or the size
+  changed, a temporary file was left, which stopped others for 60 seconds.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,
