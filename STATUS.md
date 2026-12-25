@@ -4,10 +4,92 @@ Last updated: 2026-12-25
 
 ---
 
+## Session Handoff (2026-12-25)
+
+Start here. The sections below have the details of each unit, newest first.
+
+### Declaration (Intent & Authorization)
+
+**Objective (session):** audit the repository, fix what it found, settle the open
+decisions, and add `cf maint`.
+**Authorization:** principal approved each unit and each push. Three units ran modules in
+temporary containers, each as an approved exception to `AGENTS.md`. That does not carry
+over: ask again next time.
+
+### Assertive (Verified State)
+
+49 commits on `dev` after `3534a48`, up to `48bc154`, all pushed to `origin/dev`. This
+handoff is one more commit, which is local. `master` is unchanged, 72 commits behind
+`origin/dev`: principal decided to stay on `dev` for now.
+
+| Metric | Session start | Now |
+|---|---|---|
+| Perl tests | 234 | **605** (0 failures) |
+| Rel tests | 30 | **41** (0 failures) |
+| `perl -wc` warnings | 0 | **0** |
+| Open decisions | 7, and engine issues A to C | **none** |
+
+**Done, in short:**
+- Fixed all critical and high findings of the audit and most others: code execution
+  through file names and arguments, killing unrelated processes, lost permissions, dry
+  runs that made changes, locking, and backups readable by others.
+- `cf` runs only its listed commands and registered module operations, and never uses a
+  shell. Script modules are deprecated.
+- `package` works on Fedora, AlmaLinux and Ubuntu, tested with real packages.
+- Decided: GPL version 2 or later, own project with credit to Martin Andrews, name stays
+  `cf`, BSD later.
+- New: `cf maint`, `package:maint` and the `temp` module.
+
+**Validation commands (all pass):**
+```sh
+perl -wc cf/bin/cf                       # 0 warnings
+cd cf/bin && perl -I. test-cf            # 605 ok, 0 failures
+cd cf/bin && sh test-rel                 # 41 passed, 0 failed
+```
+
+**Not verified:** `aptpkg` with real packages since `4609627`; `account`, `sysvinit` and
+`brew` operations; AIDE; `reltag`; RHEL and Rocky Linux; the BerkeleyDB backend; macOS and
+BSD. Containers or machines with those would verify them.
+
+### Directive (Next Bounded Step)
+
+**Recommended (proposed, not approved):** C3, run both test suites on GitHub for every push
+to `dev`, on Ubuntu, Fedora and AlmaLinux, and on macOS without blocking anything.
+Acceptance: `test-cf` and `test-rel` pass on the three Linux systems. It needs approval to
+push, as it only runs on GitHub.
+**Alternatives:** known issues in `ROADMAP.md`, updating `master`, or a first release.
+
+**Awaiting principal decisions:** none in `ROADMAP.md`. When to update `master` is open.
+
+### Expressive (Risks & Drift)
+
+- **`master` still has the old code**, with the security problems fixed on `dev`, and the
+  GPLv3 text.
+- **Incompatible changes** are marked as such in `CHANGELOG.md`. Check external modules
+  and scripts against them before updating hosts.
+- **Hosts with a `[package]` section:** `cf maint` updates all packages, unless `updates`
+  is set to `security` or `none`.
+- **Tests of `temp`:** never run its `maint` on directories outside of the scratch
+  directory. The tests change the clock, so any file would look old. Test refused
+  directories with `configure`, which can't remove anything.
+- **No CI:** tests are run by hand.
+- **Housekeeping for principal**, all from before this session: `BOOTSTRAP.md` is
+  untracked; worktree `/tmp/cf-baseline`; branch `backup/pre-trailer-removal`.
+
+### Commissive (Durable Obligations)
+
+**Completed:** documentation is current as of this commit.
+**Outstanding:** none. Everything else is `proposed` in `ROADMAP.md`.
+
+**Suggested next prompt:** "Continue from the STATUS.md handoff. Push the handoff commit if
+it is still local, then set up the GitHub tests (C3)."
+
+---
+
 ## Three known issues fixed (2026-12-25) — latest unit
 
-**Authorization:** principal approved fixing these with regression tests. One local commit
-each on `dev`, not pushed.
+**Authorization:** principal approved fixing these with regression tests. One commit
+each on `dev`, pushed with approval.
 
 - `aptpkg` forgets packages that it removed, so one can be installed again in the same run.
 - `cf testmod NAME` checks that module. It did nothing before.
@@ -245,8 +327,8 @@ were not run. That they are registered is checked in their source.
 
 ## cf MODULE:FUNCTION (2026-12-25)
 
-**Authorization:** principal approved the fix with regression tests. One local
-commit on `dev`, not pushed.
+**Authorization:** principal approved the fix with regression tests. One
+commit on `dev`, pushed with approval.
 
 **Done:** the function part was evaluated as Perl code, and engine functions such as
 `run` could be called through any module. Now the function is looked up by name and
