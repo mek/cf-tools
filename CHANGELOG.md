@@ -228,6 +228,8 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - **Modules could change variables of the engine** (`cf/bin/cf`): using one of the same name
   without `my`, such as `$update`, could even turn off a dry run. Modules can't see them
   any more. **Incompatible:** a module that uses one, on purpose or not, fails to load.
+- **License is GPL version 2 or later**, as the source headers say. `LICENSE` had the
+  GPLv3 text.
 - Removed `$Id$` tags left over from CVS. Git tracks revisions.
 - **One layout for host files**: `PERHOST/<host>.ini`. Script modules that load
   `$CF_SESSION/init.sh` also read `<module>/PERHOST/<host>/host.ini`. **Incompatible:**

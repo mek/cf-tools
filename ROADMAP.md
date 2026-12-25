@@ -225,10 +225,10 @@ and have not been reproduced.
 
 These are **not** resolved. Do not implement them without explicit sign-off.
 
-1. **License reconciliation** — Source headers say "GPL version 2 or later",
-   the `LICENSE` file is GPLv3, and `cf/bin/COPYING` is GPLv2. Which is
-   canonical? Tradeoff: changing headers is a lot of edits; changing LICENSE
-   affects distribution terms.
+1. **License reconciliation** — Decided 2026-12-25: GPL version 2, or later, as the
+   source headers say. `LICENSE` was replaced by the GPLv2 text. It had been GPLv3 since
+   Martin Andrews moved the project to GitHub in 2016 (`0fa9c1f`). All of his code is
+   older, came with the GPLv2 text, and kept its "version 2 or later" headers.
 
 2. **Relationship to Martin Andrews' upstream** — Patch it, or diverge?
    Tradeoff: patching keeps compatibility but constrains design; diverging

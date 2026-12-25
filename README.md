@@ -67,7 +67,7 @@ cf/
     test-cflock     Lock test helper
     cf-tune         Checksum benchmark harness
     rel             POSIX sh release-tree snapshot tool
-    COPYING         GPLv2 text (historical, see LICENSE)
+    COPYING         GPLv2 text (same as LICENSE)
   lib/cf/
     account/        User and group management module
     aptpkg/         apt/dpkg package module (Debian/Ubuntu)
@@ -78,7 +78,7 @@ cf/
 docs/
     config-format.md    Configuration file formats
     writing-modules.md  Module authoring guide
-LICENSE             GPLv3 text
+LICENSE             GPLv2 text
 ```
 
 ## Documentation
@@ -96,8 +96,8 @@ LICENSE             GPLv3 text
 
 ## License
 
-GPLv3 (see `LICENSE`). Source file headers say "version 2 or later" —
-license reconciliation is an open decision (see `ROADMAP.md`).
+GNU General Public License, version 2 or (at your option) any later version. See
+[LICENSE](LICENSE).
 
 ## Author
 
