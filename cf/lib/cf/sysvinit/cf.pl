@@ -1,6 +1,3 @@
-#
-# $Id: configure.pl,v 1.11 2008-01-30 02:25:45 cvs Exp $
-
 use strict;
 
 my $services = $this_vars->{services} // "";

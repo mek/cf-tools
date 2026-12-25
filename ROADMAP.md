@@ -238,9 +238,7 @@ These are **not** resolved. Do not implement them without explicit sign-off.
    and cfengine conventions. Tradeoff: renaming breaks any existing
    installations; keeping the name causes confusion.
 
-4. **`$Id$` keywords** — CVS-era `$Id$` tags appear throughout. Keep or
-   remove? Tradeoff: keeping preserves historical context; removing cleans up
-   noise. Git handles revision tracking natively.
+4. **`$Id$` keywords** — Decided 2026-12-25: removed.
 
 5. **BSD targets** — Are BSD systems in scope alongside Linux and macOS?
    Tradeoff: including BSD widens the test matrix; excluding it simplifies

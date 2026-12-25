@@ -1,5 +1,4 @@
 #!/usr/bin/env perl
-# $Id:$
 
 # Usage: test-cflock lockname seconds
 #

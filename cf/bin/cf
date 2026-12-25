@@ -17,8 +17,6 @@
 #   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 
-# $Id$
-
 # All that is absolutely required is perl5 and its standard modules - but
 # the following optional modules provide extra features or performance:
 #

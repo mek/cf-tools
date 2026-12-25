@@ -1,5 +1,3 @@
-# $Id:$
-
 use strict;
 
 my $required = $this_vars->{required} // "";

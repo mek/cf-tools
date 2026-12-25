@@ -1,5 +1,3 @@
-# $Id:$
-#
 # Local account management.
 
 use strict;
