@@ -639,6 +639,8 @@ sub GetModule($) {
         }
         if (-x "$base/$modname/configure") {
             Debug("load (script) cf module $modname");
+            Warn("module $modname is a script, which is deprecated"
+                    . " - use a perl module (cf.pl) instead");
             $module = new Cf::ScriptModule($modname, "$base/$modname/configure");
             last;
         }
@@ -4554,7 +4556,8 @@ cf [I<options>] I<cf-command> [I<comand-options>] [I<arg> ..]
    geturl url [dest]		Get contents of specified URL. If dest is
    				specified then save contents in that file,
 				otherwise return contents of URL.
-   initshellmodule path		Returns shell commands to initialize current
+   initshellmodule path		(deprecated, as are modules that are scripts)
+				Returns shell commands to initialize current
    				scripts as a cf module - should be executed
 				by the script:
 				    eval `cf initshellmodule $0`

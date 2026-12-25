@@ -195,6 +195,12 @@ path was unreachable, so no live system was affected.
 strict-checked globals). Tradeoff: engine-level change affecting all
 modules; requires principal approval.
 
+## Decisions
+
+- **`cf` should not run `cf` commands** (principal, 2026-12-25). Only script modules do.
+  They are deprecated and show a warning. Proposed: remove them, and
+  `initshellmodule`, once no external modules need them.
+
 ## Known issues (not yet fixed)
 
 Left over from the audit of 2026-12-25. Items marked † are from reading the code

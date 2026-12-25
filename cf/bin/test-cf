@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 495;
+use Test::More tests => 500;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2198,7 +2198,7 @@ EOF
     is($run->("m:alias", "x") . $run->("m:made"), "0 hi x\n0 made\n",
         "module function: defined by assignment");
     like($run->("m:fail"), qr/^[1-9]\d* .*own error/s, "module function: errors are passed on");
-    is($run->("s:any-thing"), "0 script any-thing\n",
+    like($run->("s:any-thing"), qr/^0 .*^script any-thing\n\z/ms,
         "module function: script modules get the name as is");
 
     # Perl code
@@ -2611,4 +2611,32 @@ EOF
         "aptpkg: installed packages");
     main::is(join(" ", sort keys %installed), "adduser libc6:amd64", "aptpkg: nothing else is listed");
     main::is(join("|", @command), "dpkg|-l|*", "aptpkg: command");
+}
+
+# --- script modules are deprecated ---
+{
+    my $dir = "$tmpdir/scriptdep";
+    mkdir($_) or die $! foreach ($dir, "$dir/PERHOST", "$dir/s", "$dir/p");
+    Cf::RealWriteFile("$dir/PERHOST/h.ini", "[s]\nkey=value\n[p]");
+    Cf::RealWriteFile("$dir/s/configure", "#!/bin/sh\necho ran", 0755);
+    Cf::RealWriteFile("$dir/p/cf.pl",
+        'sub configure { get_module("s") for 1 .. 2; get_module("s")->other() }');
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    my $run = sub {
+        local %ENV = (%ENV, CF_PATH => $dir, CF_HOST => "h",
+            CF_VARDIR => "$dir/var", CF_FLAGS => "");
+        delete $ENV{CF_SESSION};
+        return scalar(`$^X $cf @_ 2>&1`);
+    };
+    my $warning = qr/^:warn:module s is a script.*deprecated.*cf\.pl/m;
+    my $out = $run->("require", "s");
+    like($out, $warning, "script module: warning");
+    ok($? == 0 && $out =~ /^ran$/m, "script module: still works") or diag($out);
+    $out = $run->("require", "p");
+    is(scalar(() = $out =~ /:warn:/g), 1, "script module: one warning per run") or diag($out);
+    Cf::RealWriteFile("$dir/p/cf.pl", 'sub configure { }');
+    is($run->("require", "p"), "", "script module: no warning for perl modules");
+    $out = $run->("initshellmodule", "$dir/s/configure");
+    ok($out =~ /key='value'/ && $out !~ /:warn:/,
+        "script module: output of initshellmodule is not disturbed") or diag($out);
 }

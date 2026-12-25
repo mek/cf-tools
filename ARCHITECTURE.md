@@ -46,7 +46,7 @@ Three loading styles, checked in order by `GetModule()`:
    modules in this repository use this style. All modules have been ported
    to `cf.pl`.
 
-3. **`configure`** (script style) — An executable script. Invoked as
+3. **`configure`** (script style, deprecated) — An executable script. Invoked as
    `script method args...` via `system()` for each method call.
 
 ### Module loading detail

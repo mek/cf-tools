@@ -11,7 +11,7 @@ module. `GetModule()` looks for these files, in this order:
 1. **`cf.pl`** (preferred) — Perl code. All modules in this repository use it.
 2. **`configure.pl`** (deprecated) — Perl code with settings pasted into the
    source. Kept for old external modules; do not use it for new ones.
-3. **`configure`** (script style) — any executable, run once per operation.
+3. **`configure`** (script style, deprecated) — any executable, run once per operation.
 
 The first `CF_PATH` directory that has the module wins.
 
@@ -188,7 +188,12 @@ writefile("/etc/app.conf", $content);
 run("app", "reload") if changes($before);
 ```
 
-## Script-style modules (`configure`)
+## Script-style modules (`configure`) — deprecated
+
+Don't use these for new modules. They make changes by running `cf` commands, and `cf`
+should not run itself. They still work, but show a warning. To port one, write a `cf.pl`
+that calls the same functions directly: `cf write FILE TEXT` becomes
+`writefile(FILE, TEXT)`, and `$name` from the settings becomes `$this_vars->{name}`.
 
 The script is run as `configure OPERATION ARG ...`. Exit status 0 means success.
 Its settings are loaded with `initshellmodule`:

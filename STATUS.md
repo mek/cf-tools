@@ -4,10 +4,37 @@ Last updated: 2026-12-25
 
 ---
 
-## copy retry, run errors, syslog facility (2026-12-25) — latest unit
+## No shell, script modules deprecated (2026-12-25) — latest unit
+
+**Authorization:** principal approved both changes with regression tests, and decided
+that `cf` should not run `cf` commands. One local commit each on `dev`, not pushed.
+
+**Done:**
+- `read_command` and `run` never use a shell (engine issue B, also known as E2).
+  `aptpkg` and `yumpkg` no longer rely on one.
+- Modules that are scripts show a deprecation warning.
+
+**Incompatible:** external modules that pass pipes, redirects or quoting for a shell must
+be changed. In a single string that is an error; in separate arguments it can't be
+detected.
+
+**Evidence:** `perl -I. test-cf` 500 ok, 0 failures; the new tests against the old
+code: 24 failures. Two older tests were adapted: one had quotes for the shell, and one
+expected no warning. `sh test-rel` 41 passed; `perl -wc cf/bin/cf` 0 warnings.
+The new way to read the package list gives the same result as the old pipeline with
+real `dpkg` output from Ubuntu 22.04. The `yumpkg` queries were checked with the real
+`rpm` and dnf5 on Fedora 44.
+
+**Not verified:** `aptpkg` and `yumpkg` were not run as a whole after this change.
+
+**Next (proposed):** decide on engine issue C, modules overwriting engine variables.
+
+---
+
+## copy retry, run errors, syslog facility (2026-12-25)
 
 **Authorization:** principal approved these three fixes with regression tests. One
-local commit each on `dev`, not pushed.
+commit each on `dev`, pushed with approval.
 
 | Bug | Fix |
 |---|---|

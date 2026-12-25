@@ -222,6 +222,9 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   `read_command` got a `-quiet` option, and reports the exit status on failure.
   **Incompatible:** a single string with pipes, redirects, quotes and so on is an
   error; use `sh -c` for those. Arguments with extra quotes for the shell now keep them.
+- **Script modules are deprecated**: modules that are a `configure` script make changes by
+  running `cf` commands, and `cf` should not run itself. They still work, with a
+  warning. Use a Perl module, which can call the same functions directly.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,
