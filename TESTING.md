@@ -17,7 +17,7 @@ cd cf/bin && prove -I. test-cf
 
 ## What test-cf covers
 
-`test-cf` runs 250 assertions (Test::More) covering core file operations:
+`test-cf` runs 265 assertions (Test::More) covering core file operations:
 
 - Session management (`GetSession`, old session cleanup)
 - Flag management (`SetFlags`, `CF_FLAGS` environment export)
@@ -36,6 +36,7 @@ cd cf/bin && prove -I. test-cf
 - `tidy()` — file removal, recursion limits, rmdir
 - `setline()` — line update, prepend, convergence, multi-match error
 - `writefile()` — create, update, convergence
+- Permissions kept by `setline()`, `deletelines()` and `writefile()`
 - `geturl()` — `file://` URL fetching
 - `deletelines()` / `str_deletelines()` — line removal, mode, convergence
 - `disable()` — log rotation, permission preservation
@@ -60,11 +61,12 @@ cd cf/bin && prove -I. test-cf
 
 ## Root-dependent skips
 
-Three tests skip unless running as root (uid 0):
+Four tests skip unless running as root (uid 0):
 
 - `run(), -user option` (test 14)
 - `disable(), rotate preserve user` (test 92)
 - `disable(), rotate preserve group` (test 93)
+- `perms: root keeps the owner` (test 264)
 
 ## Optional dependency skips
 

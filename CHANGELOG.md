@@ -111,6 +111,12 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   holder started. If the PID was reused the lock is taken over and nothing is
   killed. If the holder can't be confirmed (such as an entry written by an
   older version) `cf` reports an error instead of killing it.
+- **Editing a file reset its permissions** (`cf/bin/cf`): `setline`,
+  `deletelines` and `writefile` replaced an existing file with one that had
+  default permissions, so 0600 became 0644 and scripts lost their execute bit.
+  They now keep the existing mode, plus the owner (as root) and group, unless
+  told otherwise. If the group can't be kept, its extra access is dropped. The
+  temporary and dry-run copies of the content are private too.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

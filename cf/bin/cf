@@ -1034,18 +1034,43 @@ sub Fail($$) {
 # File utilities (internal) - don't obey operational modes, convergence,
 # or other nice policies.
 
-# Write content (with trailing newline) to a file.
+# Write content (with trailing newline) to a file. If a new file is created it
+# gets permissions $perm (default is 0666), less the umask.
 
-sub RealWriteFile($$) {
-    my ($path, $content) = @_;
+sub RealWriteFile($$;$) {
+    my ($path, $content, $perm) = @_;
+    $perm = 0666 unless defined $perm;
 
     RealMakeDir(dirname($path));
-    open(FILE, ">$path") or die "can't write to $path: $!\n";
+    sysopen(FILE, $path, O_WRONLY|O_CREAT|O_TRUNC, $perm)
+	    or die "can't write to $path: $!\n";
     print(FILE $content) or die $!;
     if (length($content)) {
 	print(FILE "\n") or die $!;
     }
     close(FILE) or die $!;
+}
+
+# Usage: KeepAttrs(UID, GID, PERM)
+# Work out which attributes of a file can be given to a new copy of it. Returns
+# the (uid, gid, perm) to set, where uid or gid is undef if it can't be set.
+# Rights that belonged to an owner or group we can't set are dropped, so that
+# they are not handed to a different one.
+
+sub KeepAttrs($$$) {
+    my ($uid, $gid, $perm) = @_;
+    return ($uid, $gid, $perm) if $EUID == 0;
+
+    # Only root can give files away
+    $perm &= ~04000 if $uid != $EUID;
+
+    if (!grep($_ == $gid, split(' ', $EGID))) {
+	# Not in this group. Leave group with no more than everyone has.
+	$gid = undef;
+	$perm &= ~02000;
+	$perm &= ~070 | (($perm & 07) << 3);
+    }
+    return (undef, $gid, $perm);
 }
 
 # Recursive delete. Does not follow symlinks.
@@ -2407,13 +2432,30 @@ sub WriteFile {
 
     MarkChange("writing $destpath");
     if (!$update) {
-	RealWriteFile(MakeFake($destpath),$content);
+	# Content may be private
+	RealWriteFile(MakeFake($destpath), $content, 0600);
 	return
+    }
+
+    # Replacing a file - keep its attributes unless told otherwise. Uses stat()
+    # as a link is replaced by a file that may hold content from its target.
+    my @st = stat($destpath);
+    my $replacing = (@st && -f _);
+    if ($replacing) {
+	my ($uid, $gid, $perm) = KeepAttrs($st[4], $st[5], $st[2] & 07777);
+	$opts{OWNER} = $uid unless defined $opts{OWNER} || !defined $uid;
+	$opts{GROUP} = $gid unless defined $opts{GROUP} || !defined $gid;
+	$opts{MODE} = sprintf("0%03o", $perm) unless defined $opts{MODE};
     }
 
     MakeParent($destpath);
     my $temp = TempName($destpath, %opts);
-    RealWriteFile($temp,$content);
+
+    # Keep content private until MoveTemp() sets the final mode. Can't do that
+    # if there is no mode, or it is relative to the temp file's own mode.
+    my $will_set_mode = defined $opts{MODE}
+	    && ($replacing || $opts{MODE} =~ /^\d/);
+    RealWriteFile($temp, $content, $will_set_mode ? 0600 : undef);
     MoveTemp($temp, $destpath, %opts);
 }
 

@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 250;
+use Test::More tests => 265;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1307,4 +1307,89 @@ EOF_M3SCRIPT
     undef $lock;
 
     Cf::SetFlags('LOCK_EXPIRE=3600', 'LOCK_WAIT=30');
+}
+
+# --- Editing a file must keep its permissions ---
+{
+    my $dir = "$tmpdir/perms";
+    mkdir($dir) or die $!;
+    my $perm = sub { return sprintf("%04o", stat($_[0])->mode & 07777) };
+    my $make = sub {
+        my ($path, $mode, $content) = @_;
+        Cf::RealWriteFile($path, $content);
+        chmod($mode, $path) or die $!;
+    };
+
+    my $f = "$dir/secret";
+    $make->($f, 0600, "a=1\nb=1");
+    setline($f, "^a=", "a=2");
+    is(Cf::ReadFile($f), "a=2\nb=1", "perms: setline changed the file");
+    is($perm->($f), "0600", "perms: setline keeps 0600");
+    deletelines($f, "^b=");
+    is(Cf::ReadFile($f), "a=2", "perms: deletelines changed the file");
+    is($perm->($f), "0600", "perms: deletelines keeps 0600");
+    writefile($f, "new");
+    is($perm->($f), "0600", "perms: writefile keeps 0600");
+
+    # Look at the file just before it is moved into place
+    {
+        my $tmp_perm;
+        my $orig = \&Cf::MoveTemp;
+        no warnings qw(redefine prototype);
+        local *Cf::MoveTemp = sub { $tmp_perm = $perm->($_[0]); $orig->(@_) };
+        writefile($f, "newer");
+        is($tmp_perm, "0600", "perms: temporary copy is private");
+        writefile(-mode => '600', "$dir/fresh", "x");
+        is($tmp_perm, "0600", "perms: temporary copy of new file is private");
+    }
+
+    $make->("$dir/script", 0755, "a=1");
+    setline("$dir/script", "^a=", "a=2");
+    is($perm->("$dir/script"), "0755", "perms: setline keeps 0755");
+
+    setline(-mode => '640', $f, "^z=", "z=1");
+    is($perm->($f), "0640", "perms: explicit mode still wins");
+
+    writefile("$dir/plain", "x");
+    is($perm->("$dir/plain"), sprintf("%04o", 0666 & ~umask()),
+        "perms: new file still gets the umask default");
+
+    # The link is replaced by a file holding content from its target
+    $make->("$dir/target", 0600, "a=1");
+    symlink("$dir/target", "$dir/link") or die $!;
+    setline(-changetype, "$dir/link", "^a=", "a=2");
+    is($perm->("$dir/link"), "0600", "perms: setline through link stays private");
+
+    # Dry run keeps a copy of the would-be content in the session directory
+    $make->($f, 0600, "a=1");
+    Cf::SetFlags('DRYRUN');
+    setline($f, "^a=", "a=2");
+    is($perm->(Cf::GetFake($f)), "0600", "perms: dry-run copy is private");
+    Cf::SetFlags('DRYRUN=0');
+
+    SKIP: {
+        my ($own, @groups) = split(' ', $EGID);
+        my ($other) = grep { $_ != $own } @groups;
+        skip "only one group", 1 unless defined $other;
+        $make->("$dir/grp", 0640, "a=1");
+        chown(-1, $other, "$dir/grp") or die $!;
+        setline("$dir/grp", "^a=", "a=2");
+        is(stat("$dir/grp")->gid . " " . $perm->("$dir/grp"), "$other 0640",
+            "perms: setline keeps the group");
+    }
+    SKIP: {
+        skip "not root", 1 unless $UID == 0;
+        $make->("$dir/own", 0600, "a=1");
+        chown(1, 1, "$dir/own") or die $!;
+        setline("$dir/own", "^a=", "a=2");
+        my $st = stat("$dir/own");
+        is($st->uid . " " . $st->gid, "1 1", "perms: root keeps the owner");
+    }
+    SKIP: {
+        skip "root can keep any owner", 1 if $UID == 0;
+        # Id that this user can't be a member of
+        my @attrs = eval { Cf::KeepAttrs($UID, 4000000000, 02674) };
+        is_deeply(\@attrs, [undef, undef, 0644],
+            "perms: group that can't be kept gets no more than others have");
+    }
 }
