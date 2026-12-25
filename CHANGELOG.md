@@ -105,6 +105,12 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   and `CksumInt()` used two-argument `open`, which runs a path ending in `|` as
   a shell command. `cf toc -field md5` or an MD5 copy of a directory containing
   such a file ran the command. Both now use three-argument `open`.
+- **Stale lock could kill an unrelated process** (`cf/bin/cf`, critical): an
+  expired lock was broken by killing whatever process had the recorded PID,
+  even if the PID had been reused. Lock entries now also record when the
+  holder started. If the PID was reused the lock is taken over and nothing is
+  killed. If the holder can't be confirmed (such as an entry written by an
+  older version) `cf` reports an error instead of killing it.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

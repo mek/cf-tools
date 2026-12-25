@@ -11,7 +11,7 @@ tidy, etc.) and a module system for higher-level configuration tasks.
 | Package | Line | Duty |
 |---|---|---|
 | `Cf` | ~72 | Core engine: file ops, option parsing, logging, locking, checksums, sessions, module loading, command dispatch. Exports ~55 functions. |
-| `Cf::Lock` | ~3,850 | Advisory locking via tied DBM file at `$vardir/locks`. Supports lock expiry and breaking. |
+| `Cf::Lock` | ~3,850 | Advisory locking via tied DBM file at `$vardir/locks`. Entries hold PID, time and process start identity, so that breaking an expired lock never kills a process that reused the PID. |
 | `Cf::FileInfo` | ~3,935 | File metadata struct (Class::Struct): dev, ino, mode, uid, gid, size, times, type, linkdest, checksums. |
 | `Cf::Module` | ~3,963 | Base module class. Provides `require()`, `configure()`, `lockop()`, `AUTOLOAD` for method dispatch. |
 | `Cf::ScriptModule` | ~4,037 | Module that invokes an external script for each method call. |

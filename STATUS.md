@@ -4,7 +4,36 @@ Last updated: 2026-12-25
 
 ---
 
-## rel tag fixes (2026-12-25) — latest unit
+## Critical engine fixes (2026-12-25) — latest unit
+
+**Authorization:** principal approved fixing both critical audit findings in
+`cf/bin/cf`, with regression tests. One local commit each on `dev`; not pushed.
+
+| Bug | Fix |
+|---|---|
+| A file name ending in `\|` was run as a shell command by `MD5()` and `CksumInt()` | Three-argument `open` |
+| Breaking an expired lock killed whatever process had the recorded PID | Lock entries record the holder's start time (`ProcessIdent`); only a confirmed holder is killed |
+
+**Evidence:** new tests against the old engine: 12 failures. With the fixes:
+`perl -I. test-cf` 250 ok, 0 failures; `sh test-rel` 41 passed;
+`perl -wc cf/bin/cf` 0 warnings.
+
+**Not verified:** macOS and BSD (the `ps` path was tested on Linux only), and
+the `BerkeleyDB` lock backend (not installed here).
+
+**Upgrade note:** a lock left by an older `cf` whose PID is now in use is
+refused once expired, until that process exits or `$vardir/locks*` is removed.
+
+**Known limits, not changed:** waiting for a lock still always times out,
+because the waiter blocks its release; a live holder owned by another user is
+treated as gone when `cf` is not root.
+
+**Next (proposed):** the high-priority audit findings, starting with `setline`
+and `deletelines` changing 0600 files to 0644.
+
+---
+
+## rel tag fixes (2026-12-25)
 
 **Authorization:** principal approved fixing both `rel` bugs, with regression
 tests, after a read-only audit. Local commit on `dev`; not pushed.

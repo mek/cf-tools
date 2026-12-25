@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 239;
+use Test::More tests => 250;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1225,4 +1225,86 @@ EOF_M3SCRIPT
     ok(!-e "$dir/PWNED", "hostile name: toc -field md5 runs no command");
 
     chdir($wd) or die $!;
+}
+
+# --- Breaking a stale lock must not kill a process that reused the PID ---
+{
+    my $lockfile = "$ENV{CF_VARDIR}/locks";
+    my $set_lock = sub {
+        my ($name, $value) = @_;
+        my %map;
+        Cf::TieFile(\%map, $lockfile);
+        $map{$name} = $value;
+        Cf::UntieFile(\%map);
+    };
+    my $get_lock = sub {
+        my ($name) = @_;
+        my %map;
+        Cf::TieFile(\%map, $lockfile);
+        my $value = $map{$name};
+        Cf::UntieFile(\%map);
+        return $value;
+    };
+
+    # Unrelated process that happens to have the PID in the lock entry
+    my $victim = fork();
+    die "can't fork: $!" unless defined $victim;
+    if ($victim == 0) {
+        exec('sleep', '60');
+        die "can't exec sleep: $!";
+    }
+    require POSIX;
+    my $alive = sub { return waitpid($victim, POSIX::WNOHANG()) == 0 };
+
+    my $ident = eval { Cf::ProcessIdent($$) };
+    ok(defined $ident && $ident =~ /^\S+$/, "lock: process has an identity");
+    is(eval { Cf::ProcessIdent($$) }, $ident, "lock: identity is stable");
+    SKIP: {
+	# The ps form is used on systems other than linux
+	skip "ps has no lstart", 1 unless `ps -o lstart= -p $$ 2>/dev/null` =~ /\S/;
+	local $^O = 'other';
+	my $first = eval { Cf::ProcessIdent($$) };
+	local $ENV{TZ} = 'Asia/Tokyo';
+	ok(defined $first && $first =~ /^\S+$/
+		&& $first eq Cf::ProcessIdent($$),
+	    "lock: ps identity does not depend on timezone");
+    }
+
+    Cf::SetFlags('LOCK_EXPIRE=60', 'LOCK_WAIT=2');
+
+    # Expired entry
+    $set_lock->("reuse1", "$victim " . (time() - 7200) . " other-process");
+    my $lock = eval { new Cf::Lock("reuse1") };
+    ok($lock, "lock: expired entry with reused PID is replaced") or diag($@);
+    ok($alive->(), "lock: process that reused the PID is not killed");
+    like($get_lock->("reuse1"), qr/^$$ \d+ \Q$ident\E$/,
+        "lock: entry records the holder's identity");
+    undef $lock;
+    is($get_lock->("reuse1"), undef, "lock: released normally");
+
+    # Entry that has not expired - known stale, so no need to wait
+    $set_lock->("reuse2", "$victim " . time() . " other-process");
+    $lock = eval { new Cf::Lock("reuse2") };
+    ok($lock, "lock: recent entry with reused PID is replaced") or diag($@);
+    undef $lock;
+
+    # Entry from an older cf - holder can't be confirmed, so don't kill it
+    $set_lock->("legacy", "$victim " . (time() - 7200));
+    $lock = eval { new Cf::Lock("legacy") };
+    like($@, qr/lock legacy held by process $victim.*can't confirm/s,
+        "lock: unconfirmed holder is reported");
+    ok($alive->(), "lock: unconfirmed holder is not killed");
+    undef $lock;
+
+    kill('KILL', $victim);
+    waitpid($victim, 0);
+
+    # Entry from an older cf whose process is gone
+    $set_lock->("legacy", "$victim " . (time() - 7200));
+    $lock = eval { new Cf::Lock("legacy") };
+    ok($lock, "lock: old-format entry of a dead process is replaced")
+        or diag($@);
+    undef $lock;
+
+    Cf::SetFlags('LOCK_EXPIRE=3600', 'LOCK_WAIT=30');
 }

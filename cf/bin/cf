@@ -1330,6 +1330,47 @@ sub VerifiedKill($) {
     return 0;
 }
 
+# Get a string that identifies the process now using a process id, based on when
+# it started. Unlike the id alone, it will not match if the id is reused by
+# another process. Returns undef if it can't be determined.
+
+sub ProcessIdent($) {
+    my ($pid) = @_;
+    return undef unless $pid =~ /^\d+$/;
+
+    if ($^O eq 'linux') {
+	# Start time is in clock ticks since boot, so include the boot id. Don't
+	# fall back to ps - the two forms would never match each other.
+	my @contents = ();
+	foreach my $path ("/proc/$pid/stat", "/proc/sys/kernel/random/boot_id") {
+	    open(my $fh, '<', $path) or return undef;
+	    my $line = <$fh>;
+	    close($fh);
+	    return undef unless defined $line;
+	    chomp($line);
+	    push(@contents, $line);
+	}
+	my ($stat, $boot) = @contents;
+
+	# Command name (2nd field) is in parens and may contain anything, so
+	# count fields from the last paren. Start time is the 22nd field.
+	$stat =~ s/^.*\)\s+//s;
+	my $start = (split(' ', $stat))[19];
+	return undef unless defined $start;
+	return "$boot:$start";
+    }
+
+    # Pin locale and timezone so that all processes get the same string.
+    local $ENV{LC_ALL} = 'C';
+    local $ENV{TZ} = 'UTC';
+    local ($?, $!);
+    open(my $fh, '-|', 'ps', '-o', 'lstart=', '-p', $pid) or return undef;
+    my $start = <$fh>;
+    close($fh);
+    return undef unless defined $start && $start =~ /\S/;
+    return join('_', split(' ', $start));
+}
+
 # Backup specified file according provided options. Will use a hard link for
 # the backup if possible so link needs to be broken before updating path.
 #
@@ -3902,11 +3943,30 @@ sub new {
     eval {
 	if (defined $lockmap{$name}) {
 	    # Prior lock recorded - check if valid.
-	    my ($lockpid, $locktime) = split(' ', $lockmap{$name});
+	    # Entries written by older versions have no identity.
+	    my ($lockpid, $locktime, $lockident)
+		    = split(' ', $lockmap{$name});
 	    while ( kill(0, $lockpid) ) {
+		# A process with that id exists - but the id may have been
+		# reused since the lock was taken.
+		my $ident = Cf::ProcessIdent($lockpid);
+		# May have exited since the check above
+		last if !defined $ident && !kill(0, $lockpid);
+		my $confirmed = defined $lockident && defined $ident;
+		if ($confirmed && $ident ne $lockident) {
+		    Cf::Debug("lock $name is stale, $lockpid was reused");
+		    last;
+		}
+
 		# Prior locking process still exists.
 		$now = time();
 		if ($now - $locktime > $flags{LOCK_EXPIRE}) {
+		    # Never kill a process that might not be the lock holder.
+		    die "lock $name held by process $lockpid has expired, but"
+			    . " can't confirm that process took the lock - if"
+			    . " no cf is running remove $vardir/locks*\n"
+			unless $confirmed;
+
 		    # Lock has timed out - break it (killing prior process)
 		    Cf::Warn("breaking old lock $name from $lockpid");
 		    Cf::VerifiedKill($lockpid)
@@ -3925,7 +3985,8 @@ sub new {
 	    }
 	    # We get to replace the lock
 	}
-	$lockmap{$name} = "$PID $now";
+	my $ident = Cf::ProcessIdent($PID);
+	$lockmap{$name} = join(' ', $PID, $now, defined $ident ? $ident : ());
     };
     my $err = $@;
     Cf::UntieFile(%lockmap);
