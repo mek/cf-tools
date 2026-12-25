@@ -230,6 +230,7 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   any more. **Incompatible:** a module that uses one, on purpose or not, fails to load.
 - **License is GPL version 2 or later**, as the source headers say. `LICENSE` had the
   GPLv3 text.
+- The project goes its own way from Martin Andrews' original, which the README credits.
 - Removed `$Id$` tags left over from CVS. Git tracks revisions.
 - **One layout for host files**: `PERHOST/<host>.ini`. Script modules that load
   `$CF_SESSION/init.sh` also read `<module>/PERHOST/<host>/host.ini`. **Incompatible:**

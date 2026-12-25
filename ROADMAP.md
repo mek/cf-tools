@@ -230,13 +230,10 @@ These are **not** resolved. Do not implement them without explicit sign-off.
    Martin Andrews moved the project to GitHub in 2016 (`0fa9c1f`). All of his code is
    older, came with the GPLv2 text, and kept its "version 2 or later" headers.
 
-2. **Relationship to Martin Andrews' upstream** — Patch it, or diverge?
-   Tradeoff: patching keeps compatibility but constrains design; diverging
-   allows free evolution but forks the community.
+2. **Relationship to Martin Andrews' upstream** — Decided 2026-12-25: go our own way,
+   and credit the original in the README.
 
-3. **Project name and namespace** — `cf` collides with Cloud Foundry's CLI
-   and cfengine conventions. Tradeoff: renaming breaks any existing
-   installations; keeping the name causes confusion.
+3. **Project name and namespace** — Decided 2026-12-25: it stays `cf`.
 
 4. **`$Id$` keywords** — Decided 2026-12-25: removed.
 

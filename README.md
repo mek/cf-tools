@@ -99,7 +99,10 @@ LICENSE             GPLv2 text
 GNU General Public License, version 2 or (at your option) any later version. See
 [LICENSE](LICENSE).
 
-## Author
+## Origin and author
 
-Original code by Martin Andrews (2003-2014). Currently maintained by
-Mat Kovach.
+`cf` was written by Martin Andrews from 2003 to 2014, and published on GitHub in 2016.
+This project is based on that version. It goes its own way now and does not aim to stay
+compatible, but the ideas and much of the code are Martin's. Thank you, Martin!
+
+Maintained by Mat Kovach.
