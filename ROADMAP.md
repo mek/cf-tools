@@ -222,8 +222,6 @@ and have not been reproduced.
 - `--help` exits with status 1.
 
 **Modules**
-- `yumpkg` saves a package list in a dry run. If its directory does not exist yet,
-  that shows a harmless "No such file or directory" instead.
 - `yumpkg` misses a change by another program in the same second as the previous
   change, if it happens during one `cf` run.
 - `yumpkg` escapes `reltag` once more for each

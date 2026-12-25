@@ -4,12 +4,38 @@ Last updated: 2026-12-25
 
 ---
 
-## M6: Fedora support (2026-12-25) — latest unit
+## geturl permissions, section names, yumpkg dry run (2026-12-25) — latest unit
+
+**Authorization:** principal approved these three fixes with regression tests. One
+local commit each on `dev`, not pushed.
+
+| Bug | Fix |
+|---|---|
+| `geturl` gave a replaced file default permissions, so a private file became readable | Keep mode, owner and group; private while downloading |
+| Settings under `[my-module]` went to the section before it | Allow hyphens; malformed sections are an error |
+| `yumpkg` saved a package list in a dry run | Only when updating |
+
+**Behavior to know about:** a host file with a malformed section, which was silently
+misread before, now stops `cf` with an error.
+
+**Evidence:** `perl -I. test-cf` 383 ok, 0 failures; the new tests against the old
+code: 17 failures. `sh test-rel` 41 passed; `perl -wc cf/bin/cf` 0 warnings.
+
+`geturl` was also tried over HTTP with a local server, using LWP.
+
+**Not verified:** `geturl` as root or with curl; `yumpkg` was not run again, only
+the changed function with everything around it replaced.
+
+**Next (proposed):** choose from the known issues in `ROADMAP.md`.
+
+---
+
+## M6: Fedora support (2026-12-25)
 
 **Authorization:** principal chose to update `yumpkg` to handle both yum and dnf5,
 rather than add a separate module, and later approved running `yumpkg` in temporary
-Fedora and AlmaLinux containers, as an exception to `AGENTS.md`. Two local commits on
-`dev`, not pushed.
+Fedora and AlmaLinux containers, as an exception to `AGENTS.md`. Two commits on `dev`,
+pushed with approval.
 Everything before it is on `origin/dev` (`7339440`, pushed with approval).
 
 | Change | Reason |

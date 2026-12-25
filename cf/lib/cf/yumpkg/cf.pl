@@ -77,7 +77,7 @@ sub RealInstall {
         # Get list of installed packages.
         directory(-user=>'root', -group=>'root',
                    -mode=>"755", "/var/lib/yumpkg");
-        `rpm -qa > /var/lib/yumpkg/pkgs.$now`;
+        `rpm -qa > /var/lib/yumpkg/pkgs.$now` if updating();
 
         $aide = check_aide();
 

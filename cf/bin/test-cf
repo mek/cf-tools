@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 379;
+use Test::More tests => 383;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2106,4 +2106,46 @@ EOF
     }
     $out = $run->("[first] \n# [note]\na=[x]\n", "-I", "require", "first");
     like($out, qr/^:info:a=\[x\]$/m, "sections: brackets in values and comments are fine");
+}
+
+# --- yumpkg: dry run ---
+{
+    # Runs only the extracted function, with everything it uses replaced: a
+    # fake rpm, and a scratch directory. The module is not executed.
+    package YumpkgDryRun;
+    use strict;
+    our ($now, %installed, $installed_stamp, $updating, @ran) = ("now");
+    sub get_options { return @_ }
+    sub TranslatePackage { return $_[0] }
+    sub is_installed { return $installed{$_[0]} }
+    sub check_aide { return 0 }
+    sub directory { }
+    sub updating { return $updating }
+    sub run { push(@ran, "@_") }
+    sub GroupCommand { return "group$_[0]" }
+
+    my $dir = "$tmpdir/yumpkgdry";
+    mkdir($_) or die $! foreach ($dir, "$dir/bin", "$dir/lists");
+    Cf::RealWriteFile("$dir/bin/rpm", "#!/bin/sh\necho bash-5", 0755);
+    local $ENV{PATH} = "$dir/bin:$ENV{PATH}";
+
+    my $source = Cf::RawReadFile(main::dirname($0) . "/../lib/cf/yumpkg/cf.pl");
+    my ($sub) = ($source =~ /^(sub RealInstall\b.*?^\}\n)/ms);
+    my $count = ($sub =~ s{/var/lib/yumpkg}{$dir/lists}g);
+    main::ok($count == 2 && $sub !~ m{/var/lib}, "yumpkg dry run: function found")
+        or die "unexpected paths";
+    eval("$sub 1") or die $@;
+
+    $updating = 0;
+    RealInstall("tree");
+    main::is(join(" ", Cf::ReadDir("$dir/lists")), "",
+        "yumpkg dry run: package list is not saved");
+    main::is("@ran $installed{tree}", "yum -y install tree 1",
+        "yumpkg dry run: the rest still happens");
+
+    %installed = ();
+    $updating = 1;
+    RealInstall("tree");
+    main::is(join(" ", Cf::ReadDir("$dir/lists")), "pkgs.now",
+        "yumpkg: package list is saved when updating");
 }
