@@ -4,10 +4,32 @@ Last updated: 2026-12-25
 
 ---
 
-## Lock waiting fixes (2026-12-25) — latest unit
+## run -timeout fix (2026-12-25) — latest unit
+
+**Authorization:** principal approved the fix with a regression test. One local
+commit on `dev`; not pushed. All earlier units are on `origin/dev` (`6a06243`,
+pushed 2026-12-25 with principal approval).
+
+**Done:** `run -timeout` always stops its timer. Before, a command that failed
+early left it running and it later killed `cf`. `run` without `-timeout` no
+longer cancels a timer set by the calling code.
+
+**Evidence:** new tests against the old engine: 3 failures. With the fix:
+`perl -I. test-cf` 310 ok, 0 failures; `sh test-rel` 41 passed;
+`perl -wc cf/bin/cf` 0 warnings.
+
+**Not verified:** macOS and BSD.
+
+**Next (proposed):** remaining medium findings: relative checksum cache paths,
+100 KB `read_command` limit, MD5 `rcopy`, user name matching in `account`. Then
+documentation, then M6 once rescoped.
+
+---
+
+## Lock waiting fixes (2026-12-25)
 
 **Authorization:** principal approved both lock fixes with regression tests,
-after a read-only investigation. One local commit on `dev`; not pushed.
+after a read-only investigation. One local commit on `dev`; since pushed.
 
 | Bug | Fix |
 |---|---|
@@ -27,8 +49,7 @@ no lock around checking and taking.
 starts another command. A second `cf` that copies files now waits properly, but
 still fails if the first keeps it for longer than `LOCK_WAIT` (30 seconds).
 
-**Next (proposed):** remaining medium findings: stale `run -timeout` alarm,
-relative checksum cache paths, 100 KB `read_command` limit, MD5 `rcopy`, user
+**Next (proposed):** remaining medium findings: relative checksum cache paths, 100 KB `read_command` limit, MD5 `rcopy`, user
 name matching in `account`. Then documentation, then M6 once rescoped.
 
 ---
@@ -37,7 +58,7 @@ name matching in `account`. Then documentation, then M6 once rescoped.
 
 **Authorization:** principal explicitly approved this public interface change:
 `cf` accepts only its listed commands plus `all`, `man` and the aliases. One
-local commit on `dev`; not pushed.
+local commit on `dev`; since pushed.
 
 **Done:** commands are looked up by `CommandSub()` instead of evaluating any
 lower case name. `cf -n rmtree DIR` and other imported Perl functions are now
@@ -62,7 +83,7 @@ name matching in `account`), then documentation, then M6 once rescoped.
 ## run() fixes (2026-12-25)
 
 **Authorization:** principal approved fixing both high-priority `run()` bugs
-from the audit, with regression tests. One local commit each on `dev`; not
+from the audit, with regression tests. One local commit each on `dev`; since
 pushed.
 
 | Bug | Fix |
@@ -79,8 +100,7 @@ and it refused when the target user was not available.
 **Not verified:** `cf` itself run as root, macOS and BSD.
 
 **Known limits, not changed:** the `aidemgr` fork in `yumpkg/cf.pl:136` has the
-same runaway-child flaw. A `run -timeout` command that fails early still leaves
-an alarm that can kill `cf` later. The parent's error for a failed command
+same runaway-child flaw. The parent's error for a failed command
 reads "Died at ..." rather than giving the exit status.
 
 **Next (proposed):** decide whether to restrict which functions can be called
@@ -92,7 +112,7 @@ interface, so it needs explicit principal approval.
 ## Permission fixes (2026-12-25)
 
 **Authorization:** principal approved fixing both permission bugs from the
-audit, with regression tests. One local commit each on `dev`; not pushed.
+audit, with regression tests. One local commit each on `dev`; since pushed.
 
 | Bug | Fix |
 |---|---|
@@ -124,7 +144,7 @@ commands are callable, so it needs explicit principal approval).
 ## Critical engine fixes (2026-12-25)
 
 **Authorization:** principal approved fixing both critical audit findings in
-`cf/bin/cf`, with regression tests. One local commit each on `dev`; not pushed.
+`cf/bin/cf`, with regression tests. One local commit each on `dev`; since pushed.
 
 | Bug | Fix |
 |---|---|
@@ -153,7 +173,7 @@ and `deletelines` changing 0600 files to 0644.
 ## rel tag fixes (2026-12-25)
 
 **Authorization:** principal approved fixing both `rel` bugs, with regression
-tests, after a read-only audit. Local commit on `dev`; not pushed.
+tests, after a read-only audit. Local commit on `dev`; since pushed.
 
 | Bug | Fix |
 |---|---|

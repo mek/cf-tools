@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 306;
+use Test::More tests => 310;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1677,4 +1677,30 @@ SCRIPT
     }
 
     Cf::SetFlags('LOCK_EXPIRE=3600', 'LOCK_WAIT=30');
+}
+
+# --- run -timeout must not leave its timer running ---
+{
+    # Separate process, as a leftover timer kills the process it is in
+    my $script = <<'SCRIPT';
+defined(do $ARGV[0]) or die "can't load cf: $@";
+eval { Cf::run(-timeout => 1, "false") };
+print $@ =~ /command failed/ ? "failed," : "unexpected: $@,";
+select(undef, undef, undef, 1.5);
+print "still running";
+SCRIPT
+    open(my $fh, '-|', $^X, '-e', $script,
+        Cf::AbsolutePath(dirname($0)."/cf")) or die $!;
+    my $out = join('', <$fh>);
+    close($fh);
+    is($?, 0, "run -timeout: early failure doesn't kill cf later");
+    is($out, "failed,still running", "run -timeout: cf carries on");
+
+    eval { run(-timeout => 1, 'sleep', '5') };
+    like($@, qr/command timed out/, "run -timeout: timeout is still reported");
+
+    # Without -timeout, a timer set by the caller is left alone
+    alarm(30);
+    run('true');
+    ok(alarm(0) > 0, "run: caller's own timer is kept");
 }

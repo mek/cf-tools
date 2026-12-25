@@ -148,6 +148,10 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   that `cf` had no permission to signal was treated as gone and its lock taken
   over. It now counts as running. If its lock has expired but it can't be
   stopped, `cf` reports an error and leaves the lock alone.
+- **`run -timeout` left its timer running** (`cf/bin/cf`): if the command failed
+  before the timeout, the timer later killed `cf` itself. It is now always
+  stopped. Also, `run` without `-timeout` no longer cancels a timer set by the
+  calling code.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

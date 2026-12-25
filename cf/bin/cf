@@ -3388,13 +3388,20 @@ sub run {
 	    local $SIG{ALRM} = sub { die "timeout\n"; };
 	    alarm $timeout if ($timeout > 0);
 
-	    while (my $line = <PIPE>) {
-		chomp($line);
-		Info($line) if ($line =~ /\S/);
-	    }
-	    close(PIPE) or die $!;
+	    my $ok = eval {
+		while (my $line = <PIPE>) {
+		    chomp($line);
+		    Info($line) if ($line =~ /\S/);
+		}
+		close(PIPE) or die $!;
+		1;
+	    };
+	    my $err = $@;
 
-	    alarm 0;
+	    # Always stop the timer, and do it while our handler is still in
+	    # place - otherwise a late alarm would kill this process.
+	    alarm 0 if ($timeout > 0);
+	    die $err unless $ok;
 	};
 	if (my $err = $@) {
 	    if ($err eq "timeout\n") {
