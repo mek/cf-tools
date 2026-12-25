@@ -213,8 +213,6 @@ and have not been reproduced.
 - A cached checksum is trusted while the modification time is unchanged.†
 - With `BerkeleyDB`, two processes may be able to take the same lock.†
 - `CF_HOST` is saved and also used by later runs without it.
-- A section such as `[my-module]` is not recognized, and its settings end up in the
-  section before it.
 - `--log syslog:FACILITY` makes `cf` commands started by `cf` fail.
 - A failed `geturl` leaves a temporary file that blocks another try for 60 seconds.
 - `testmod NAME` ignores the name and tests nothing.

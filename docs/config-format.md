@@ -89,9 +89,9 @@ Per-host variables are stored in `PERHOST/<host>.ini` relative to each
 `CF_PATH` entry. The file contains `[module]` sections followed by `key=value`
 pairs for that module. Only the first such file found in `CF_PATH` is used.
 
-Section names may contain only letters, digits and underscores. A line such as
-`[my-module]` is not recognized as a section, and the settings after it are added
-to the section before it.
+Section names may contain letters, digits, underscores and hyphens. Any other line
+that starts with `[` and has no `=` is an error, and stops `cf` from using the file.
+Only script modules can have a hyphen in their name.
 
 `cf all` configures every module that has a section, even an empty one.
 

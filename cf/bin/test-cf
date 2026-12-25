@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 369;
+use Test::More tests => 379;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2066,4 +2066,44 @@ EOF
     Cf::SetFlags('DRYRUN=0');
     is($perm->($file) . " " . Cf::ReadFile($file), "600 old",
         "geturl perms: dry run changes nothing");
+}
+
+# --- host file: section names ---
+{
+    my $dir = "$tmpdir/sections";
+    mkdir($_) or die $! foreach ($dir, map { "$dir/$_" }
+            qw(PERHOST first my-script my-perl out));
+    my $show = 'inform(join(",", map { "$_=$this_vars->{$_}" } sort keys %$this_vars));';
+    Cf::RealWriteFile("$dir/first/cf.pl", "sub configure { $show }");
+    Cf::RealWriteFile("$dir/my-perl/cf.pl", "sub configure { $show }");
+    Cf::RealWriteFile("$dir/my-script/configure",
+        "#!/bin/sh\necho \"script \$1\" >>$dir/out/script", 0755);
+
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    my $run = sub {
+        my ($ini, @args) = @_;
+        Cf::RealWriteFile("$dir/PERHOST/h.ini", $ini);
+        local %ENV = (%ENV, CF_PATH => $dir, CF_HOST => "h",
+            CF_VARDIR => "$dir/var", CF_FLAGS => "");
+        delete $ENV{CF_SESSION};
+        return scalar(`$^X $cf @args 2>&1`);
+    };
+
+    my $out = $run->("[first]\na=1\n[my-script]\na=2\nb=3\n", "-I", "all");
+    like($out, qr/^:info:a=1$/m, "sections: hyphenated section doesn't leak into the previous one");
+    is($?, 0, "sections: all succeeds");
+    ok(-f "$dir/out/script" && Cf::ReadFile("$dir/out/script") eq "script configure",
+        "sections: script module with a hyphen is configured");
+
+    $out = $run->("[my-perl]\nb=2\n[first]\na=1\n", "-I", "all");
+    like($out, qr/bad module name: my-perl/, "sections: perl module with a hyphen is reported");
+    like($out, qr/^:info:a=1$/m, "sections: other modules are still configured");
+
+    foreach my $bad ("[my.module]", "[first", " [first]", "[]") {
+        $out = $run->("[first]\na=1\n$bad\na=2\n", "-I", "require", "first");
+        ok($? != 0 && $out =~ /bad section .*h\.ini: \Q$bad\E/,
+            "sections: '$bad' is an error") or diag($out);
+    }
+    $out = $run->("[first] \n# [note]\na=[x]\n", "-I", "require", "first");
+    like($out, qr/^:info:a=\[x\]$/m, "sections: brackets in values and comments are fine");
 }

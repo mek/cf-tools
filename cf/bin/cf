@@ -722,7 +722,7 @@ sub LoadHostVars() {
 	while (my $line = <FILE>) {
 	    next if $line =~ /^\s*$/;   # Skip empty lines
 	    next if $line =~ /^\s*#/;   # Skip comments
-	    if ($line =~ /^\[(\w+)\]/) {
+	    if ($line =~ /^\[([\w-]+)\]/) {
 		# New module section - open new target file
 		my $modname = $1;
 		$var_href = {};
@@ -731,6 +731,9 @@ sub LoadHostVars() {
 	    }
 
 	    $line =~ s/[\cM\cJ]*$//;	# chomp() for any text format
+	    if ($line =~ /^\s*\[[^=]*$/) {
+		die "bad section in $masterfile: $line\n";
+	    }
 	    if (!defined $var_href) {
 		die "definition without section in $masterfile: $line\n";
 	    }
@@ -767,6 +770,10 @@ sub LoadPerlMod($) {
     my $dir = AbsolutePath(dirname($script));
     my $name = basename($dir);
     my $old_style = (basename($script) eq "configure.pl");
+
+    # The name is used as a perl package name
+    die "bad module name: $name (use only letters, digits and _)\n"
+	    unless $name =~ /^\w+$/;
 
     my $package = "Cf::Module::$name";
     my $module = new Cf::ModuleWrap($name, $package);

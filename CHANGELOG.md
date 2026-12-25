@@ -188,6 +188,10 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - **`geturl` made private files readable** (`cf/bin/cf`): a file it replaced got
   default permissions. It now keeps mode, owner and group, as `writefile` does, and
   the download is private until complete.
+- **Hyphenated sections leaked settings** (`cf/bin/cf`): `[my-module]` in a host file
+  was not seen as a section, so its settings went to the section before it. It now
+  works for script modules. Perl modules can't have such a name, which is reported.
+  Other malformed section lines are an error.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,
