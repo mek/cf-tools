@@ -214,8 +214,6 @@ and have not been reproduced.
   `cf` copying files fails if that takes longer than `LOCK_WAIT`.†
 - A cached checksum is trusted while the modification time is unchanged.†
 - With `BerkeleyDB`, two processes may be able to take the same lock.†
-- A flag set to `0` is not passed to child processes, so they use the default. Matters
-  for `LOCK_WAIT=0`.†
 - `helpmodules` never shows descriptions, even for modules with a `#BRIEF:` line.
 - `setline` on an empty file leaves a blank first line.
 - `--help` exits with status 1.

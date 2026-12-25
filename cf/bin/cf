@@ -499,10 +499,10 @@ sub SetFlags(@) {
     SetLogging($flags{LOG});
     $update = not $flags{DRYRUN};
 
-    # Export new flags to environment
+    # Export new flags to environment. Also those that are 0: the default, or the
+    # setting in the cf-flags file, may be different.
     my @new_env = ();
     foreach my $key (sort(keys(%flags))) {
-	next if $flags{$key} eq '0';
 	my $value = $flags{$key};
 	$value =~ s/([%:])/sprintf("%%%02x", ord($1))/ge;
 	push(@new_env, "$key=$value");
@@ -4103,9 +4103,6 @@ if (!defined $ENV{CF_SESSION}) {
 $change_file = "$ENV{CF_SESSION}/changes";
 $session_id = basename($ENV{CF_SESSION});
 
-# Save copy of flags in environ as it will be reset when we load settings
-# from the file
-
 # Determine path for modules
 my @cfpath = ();
 if (defined $ENV{CF_PATH}) {
@@ -4126,12 +4123,12 @@ push(@cfpath,
         );
 
 # Define global flags. First from config file, and then override from
-# environment.
+# environment. Loading the file changes the environment, so save that first.
+my $envflags = $ENV{CF_FLAGS};
 my $flagfile = "$vardir/cf-flags";
 if ( -f $flagfile ) {
     SetFlagsFromHash(LoadVars($flagfile));
 }
-my $envflags = $ENV{CF_FLAGS};
 SetFlags(ParseFlagString($envflags));
 
 

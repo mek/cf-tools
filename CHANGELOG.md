@@ -258,6 +258,10 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   run, so installing one again in the same run did nothing.
 - **`cf testmod NAME` tested nothing** (`cf/bin/cf`), and always succeeded. It now loads
   the given modules, and fails if one is broken or unknown.
+- **Flags set to `0` were lost in child processes** (`cf/bin/cf`), which used the default
+  or the setting in `cf-flags`. With a `cf-flags` file, all of `CF_FLAGS` was ignored: a
+  `cf` started by `cf` made changes even in a dry run. `CF_FLAGS` now has all flags. **Incompatible:** a script that
+  checks whether `CF_FLAGS` contains `DRYRUN` must look for `DRYRUN=1`, or use `cf updating`.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

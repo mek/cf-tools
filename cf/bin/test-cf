@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 600;
+use Test::More tests => 605;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -70,7 +70,7 @@ chomp($flags);
 ok($flags =~ /:INFORM=1:/, "exporting CF_FLAGS");
 
 Cf::SetFlags('INFORM=0');
-ok($ENV{CF_FLAGS} !~ /INFORM/, "clearing INFORM flag");
+ok($ENV{CF_FLAGS} =~ /:INFORM=0:/, "clearing INFORM flag");
 
 # Cf::Lock()
 
@@ -2727,7 +2727,7 @@ EOF
     is($@ || $mod->call("own"), "mine! 5", "module scope: own variables may have the same names");
     my $file = "$dir/after";
     writefile($file, "x");
-    ok(-f $file && $ENV{CF_FLAGS} !~ /DRYRUN/, "module scope: engine is not affected by them");
+    ok(-f $file && $ENV{CF_FLAGS} =~ /:DRYRUN=0:/, "module scope: engine is not affected by them");
     is(eval { $mod->call("this") }, "it's " . Cwd::abs_path($dir) . "/m Cf::ModuleWrap 0",
         "module scope: this_vars, this_dir and this_svc are set");
 
@@ -3109,4 +3109,31 @@ EOF
     like($run->("nosuch"), qr/^failed .*unknown module: nosuch/s, "testmod: unknown module is an error");
     like($run->("good", "bad"), qr/^failed (?=.*loaded good).*while loading/s, "testmod: all given modules are checked");
     like($run->(), qr/^failed .*while loading .*bad\/cf\.pl/s, "testmod: default is all modules");
+}
+
+# --- flags that are 0 reach child processes ---
+{
+    my $dir = "$tmpdir/zeroflags";
+    mkdir($_) or die $! foreach ($dir, "$dir/outer", "$dir/inner", "$dir/var");
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    Cf::RealWriteFile("$dir/outer/cf.pl", "sub configure { system('$^X', '$cf', 'inner:configure') }");
+    Cf::RealWriteFile("$dir/inner/cf.pl", 'sub configure { print $ENV{CF_FLAGS} }');
+    Cf::RealWriteFile("$dir/var/cf-flags", "INFORM=1\nLOCK_EXPIRE=7");
+    my $run = sub {
+        local %ENV = (%ENV, CF_PATH => $dir, CF_HOST => "h",
+            CF_VARDIR => "$dir/var", CF_FLAGS => $_[0]);
+        delete $ENV{CF_SESSION};
+        my $out = `$^X $cf outer:configure 2>/dev/null`;
+        return join(" ", $out =~ /:(INFORM=\w+)(?=:)/, $out =~ /:(LOCK_EXPIRE=\w+)(?=:)/, $out =~ /:(LOCK_WAIT=\w+)(?=:)/);
+    };
+    is($run->(""), "INFORM=1 LOCK_EXPIRE=7 LOCK_WAIT=30", "zero flags: defaults and settings of the file");
+    is($run->(":LOCK_WAIT=0:"), "INFORM=1 LOCK_EXPIRE=7 LOCK_WAIT=0", "zero flags: default that is not 0");
+    is($run->(":INFORM=0:"), "INFORM=0 LOCK_EXPIRE=7 LOCK_WAIT=30", "zero flags: setting of the file that is not 0");
+
+    # Was ignored if there is a cf-flags file, so children made changes in a dry run
+    Cf::RealWriteFile("$dir/inner/cf.pl", "sub configure { writefile('$dir/written', 'x') }");
+    $run->(":DRYRUN=1:");
+    ok(!-e "$dir/written", "flags: dry run reaches child processes despite a cf-flags file");
+    $run->("");
+    ok(-e "$dir/written", "flags: and they make changes otherwise");
 }

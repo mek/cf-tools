@@ -4,7 +4,29 @@ Last updated: 2026-12-25
 
 ---
 
-## Maintenance: package updates and temporary files (2026-12-25) — latest unit
+## Three known issues fixed (2026-12-25) — latest unit
+
+**Authorization:** principal approved fixing these with regression tests. One local commit
+each on `dev`, not pushed.
+
+- `aptpkg` forgets packages that it removed, so one can be installed again in the same run.
+- `cf testmod NAME` checks that module. It did nothing before.
+- Flags set to `0`, such as `LOCK_WAIT=0`, reach child processes. Found on the way and
+  fixed: with a `cf-flags` file, `CF_FLAGS` was ignored, so children made changes in a dry
+  run.
+
+**Evidence:** `perl -I. test-cf` 605 ok, 0 failures. With the old code 11 of them fail.
+Two of those are existing tests that expected flags of `0` to be missing from `CF_FLAGS`, and
+were changed. `sh test-rel` 41 passed; `perl -wc cf/bin/cf` 0 warnings.
+
+**Not verified:** `aptpkg` with real packages after this change. Only its functions were
+tested, with fakes.
+
+**Next (proposed):** other known issues in `ROADMAP.md`, or automatic tests on GitHub (C3).
+
+---
+
+## Maintenance: package updates and temporary files (2026-12-25)
 
 **Authorization:** principal approved both, the container test below as an exception to
 `AGENTS.md`, and pushing if it passes. One commit each on `dev`.
