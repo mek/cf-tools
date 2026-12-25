@@ -17,7 +17,7 @@ cd cf/bin && prove -I. test-cf
 
 ## What test-cf covers
 
-`test-cf` runs 279 assertions (Test::More) covering core file operations:
+`test-cf` runs 283 assertions (Test::More) covering core file operations:
 
 - Session management (`GetSession`, old session cleanup)
 - Flag management (`SetFlags`, `CF_FLAGS` environment export)
@@ -56,7 +56,7 @@ cd cf/bin && prove -I. test-cf
 - The module loader's `eval` mechanism
 - Old-style module variable interpolation
 - `getos()` OS detection
-- `BecomeUser()` privilege dropping
+- `BecomeUser()` privilege dropping by root (refusal without root is covered)
 - `initshellmodule()` shell script generation
 - Network operations (real URL fetching beyond `file://`)
 

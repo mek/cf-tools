@@ -3281,6 +3281,13 @@ sub BecomeUser($) {
     my ($login, $pass, $uid, $gid, $quota, $comment, $gcos, $home, $shell)
 	    = @ufields;
 
+    # Already this user - nothing to change, and only root may set groups.
+    if ($uid != 0 && $< == $uid && $> == $uid) {
+	$ENV{'HOME'} = $home;
+	$ENV{'LOGNAME'} = $user;
+	return;
+    }
+
     # Determine all group memberships of user (to add all valid group rights
     # like the C library initgroups(3) does)
     #
@@ -3308,6 +3315,18 @@ sub BecomeUser($) {
     # Perl is showing its true obscure syntax here.
 
     ($<, $>) = ($uid, $uid);
+
+    # Assigning to these variables does not report failure, so check that it
+    # worked - otherwise the command would run with our own privileges.
+    die "can't switch to user $user\n" unless $< == $uid && $> == $uid;
+    my ($rgid) = split(' ', $();
+    my ($egid, @have) = split(' ', $));
+    die "can't switch to group $gid of user $user\n"
+	    unless $rgid == $gid && $egid == $gid;
+    foreach my $have (@have) {
+	die "can't drop group $have for user $user\n"
+		unless grep($_ == $have, @groups);
+    }
 
     # Initialize environment.
 

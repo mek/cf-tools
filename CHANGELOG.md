@@ -127,6 +127,12 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   its command, change directory or switch user, its error could be caught by an
   `eval` in the calling code, and the child carried on with the parent's work.
   The child now always reports the problem and exits with status 127.
+- **`run -user` ignored a failed switch** (`cf/bin/cf`): if `cf` was not
+  allowed to become the user, the command ran as the current user and reported
+  success. `BecomeUser()` now checks the resulting user and groups, and the
+  command is not run if they are wrong. **Behavior change:** configurations
+  that relied on this when run without root now fail. Naming the current user
+  still works.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

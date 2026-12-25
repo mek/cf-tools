@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 279;
+use Test::More tests => 283;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1486,4 +1486,30 @@ SCRIPT
     like(Cf::RawReadFile("$tmpdir/child.err"),
         qr{can't exec /nonexistent/cmd: \S},
         "child: reason for the failure is reported");
+}
+
+# --- run -user must not run the command as the wrong user ---
+{
+    my $marker = "$tmpdir/asuser";
+    my $me = getpwuid($UID);
+
+    SKIP: {
+        skip "root can switch to any user", 2 if $UID == 0;
+        open(my $olderr, '>&', \*STDERR) or die $!;
+        open(STDERR, '>', "$tmpdir/user.err") or die $!;
+        eval { run(-user => 'root', 'touch', $marker) };
+        my $err = $@;
+        open(STDERR, '>&', $olderr) or die $!;
+        like($err, qr/command failed/, "run -user: failed switch is an error");
+        ok(!-e $marker, "run -user: command is not run as the wrong user");
+        unlink($marker);
+    }
+
+    # Asking for the user we already are needs no privileges
+    foreach my $user ($me, $UID) {
+        eval { run(-user => $user, 'touch', $marker) };
+        ok(!$@ && -e $marker, "run -user: current user ($user) works")
+            or diag($@);
+        unlink($marker);
+    }
 }

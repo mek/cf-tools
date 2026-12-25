@@ -4,7 +4,37 @@ Last updated: 2026-12-25
 
 ---
 
-## Permission fixes (2026-12-25) — latest unit
+## run() fixes (2026-12-25) — latest unit
+
+**Authorization:** principal approved fixing both high-priority `run()` bugs
+from the audit, with regression tests. One local commit each on `dev`; not
+pushed.
+
+| Bug | Fix |
+|---|---|
+| A child that could not start its command carried on as a second `cf` when the caller used `eval` | `ExecChild()` always exits (also used for `curl`) |
+| `run -user` ran the command as the current user if the switch failed | `BecomeUser()` checks the resulting user and groups |
+
+**Evidence:** new tests against the old engine: 7 failures (5 + 2). With the
+fixes: `perl -I. test-cf` 283 ok, 0 failures; `sh test-rel` 41 passed;
+`perl -wc cf/bin/cf` 0 warnings. `BecomeUser` alone (not `cf`) was also run
+with uid 0 in a user namespace: switching to `root`, `nobody` and `bin` worked,
+and it refused when the target user was not available.
+
+**Not verified:** `cf` itself run as root, macOS and BSD.
+
+**Known limits, not changed:** the `aidemgr` fork in `yumpkg/cf.pl:136` has the
+same runaway-child flaw. A `run -timeout` command that fails early still leaves
+an alarm that can kill `cf` later. The parent's error for a failed command
+reads "Died at ..." rather than giving the exit status.
+
+**Next (proposed):** decide whether to restrict which functions can be called
+as commands (`cf -n rmtree DIR` really deletes). This changes the public
+interface, so it needs explicit principal approval.
+
+---
+
+## Permission fixes (2026-12-25)
 
 **Authorization:** principal approved fixing both permission bugs from the
 audit, with regression tests. One local commit each on `dev`; not pushed.
