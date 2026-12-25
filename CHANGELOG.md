@@ -185,6 +185,9 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - **`yumpkg` had an outdated list of packages**: it was never refreshed with newer
   rpm database formats, and removed packages stayed in it.
 - **`yumpkg` took available groups for installed** if no group was installed.
+- **`geturl` made private files readable** (`cf/bin/cf`): a file it replaced got
+  default permissions. It now keeps mode, owner and group, as `writefile` does, and
+  the download is private until complete.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

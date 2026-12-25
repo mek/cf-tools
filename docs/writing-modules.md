@@ -252,7 +252,7 @@ the ones that take the common options below.
 Patterns are Perl regular expressions. Quote text that comes from settings with
 `\Q...\E`, or `.` in a name will match any character.
 
-`writefile`, `setline` and `deletelines` keep the mode of an existing file, and its
+`writefile`, `setline`, `deletelines` and `geturl` keep the mode of an existing file, and its
 owner and group where permitted, unless options say otherwise.
 
 ### Commands

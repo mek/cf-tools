@@ -207,8 +207,7 @@ and have not been reproduced.
 **`cf/bin/cf`**
 - The function part of `cf MODULE:FUNCTION` is evaluated as Perl, so it can hold
   code. Matters where users may run only certain `cf` commands.
-- `geturl` gives a file it replaces default permissions.† `copy` of a private file
-  has a readable temporary copy until its mode is set.†
+- `copy` of a private file has a readable temporary copy until its mode is set.†
 - The `_checksum` lock is kept until `cf` exits or starts a command, so a second
   `cf` copying files fails if that takes longer than `LOCK_WAIT`.†
 - A cached checksum is trusted while the modification time is unchanged.†

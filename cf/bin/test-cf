@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 356;
+use Test::More tests => 369;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2005,4 +2005,65 @@ EOF
         "yumpkg: groups are installed and removed with the right command");
     main::is(scalar(() = $source =~ /\} else \{\s*\$installed_stamp = undef;/g), 2,
         "yumpkg: package list is read again after changes");
+}
+
+# --- geturl: permissions of the destination ---
+{
+    my $dir = "$tmpdir/geturlperms";
+    mkdir($dir) or die $!;
+    Cf::RealWriteFile("$dir/src", "new content");
+    my $url = "file://$dir/src";
+    my $perm = sub { return sprintf("%03o", (CORE::stat($_[0]))[2] & 07777) };
+    my $old = sub {
+        my ($name, $mode) = @_;
+        Cf::RealWriteFile("$dir/$name", "old");
+        chmod($mode, "$dir/$name") or die $!;
+        utime(1e9, 1e9, "$dir/$name") or die $!;
+        return "$dir/$name";
+    };
+
+    # See how readable the file is while it is downloaded
+    my $real = \&Cf::GeturlFile;
+    my $during;
+    no warnings 'redefine';
+    local *Cf::GeturlFile = sub ($;$) {
+        my $rv = $real->(@_);
+        $during = $perm->($_[1]) if defined $_[1];
+        return $rv;
+    };
+    use warnings 'redefine';
+
+    foreach my $mode (0600, 0640, 0755) {
+        my $file = $old->(sprintf("f%03o", $mode), $mode);
+        geturl($url, $file);
+        is($perm->($file) . " " . Cf::ReadFile($file),
+            sprintf("%03o new content", $mode),
+            sprintf("geturl perms: %03o is kept", $mode));
+        is($during, "600", "geturl perms: private while downloading");
+    }
+
+    my $file = $old->("explicit", 0600);
+    geturl(-mode => "644", $url, $file);
+    is($perm->($file), "644", "geturl perms: -mode overrides the old mode");
+
+    geturl(-mode => "640", $url, "$dir/newmode");
+    is("$during " . $perm->("$dir/newmode"), "600 640",
+        "geturl perms: new file with -mode is private until complete");
+
+    my $mask = umask(027);
+    geturl($url, "$dir/newfile");
+    is($perm->("$dir/newfile"), "640", "geturl perms: new file follows the umask");
+    $file = $old->("fail", 0600);
+    eval { geturl("file://$dir/missing", $file) };
+    is(sprintf("%03o", umask($mask)), "027", "geturl perms: umask is restored after a failure");
+    is($perm->($file) . " " . Cf::ReadFile($file), "600 old",
+        "geturl perms: failure leaves the old file alone");
+
+    $file = $old->("dry", 0600);
+    Cf::SetFlags('DRYRUN=1');
+    geturl($url, $file);
+    is($during, "600", "geturl perms: dry run copy is private");
+    Cf::SetFlags('DRYRUN=0');
+    is($perm->($file) . " " . Cf::ReadFile($file), "600 old",
+        "geturl perms: dry run changes nothing");
 }

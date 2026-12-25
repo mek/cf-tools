@@ -1073,6 +1073,23 @@ sub KeepAttrs($$$) {
     return (undef, $gid, $perm);
 }
 
+# Usage: KeepFileAttrs(PATH, OPTS_REF)
+# If PATH is a file that will be replaced, add its owner, group and mode to the
+# options, except for those already there. Returns true if it is. Uses stat() as
+# a link is replaced by a file that may hold content from its target.
+
+sub KeepFileAttrs($$) {
+    my ($path, $opts) = @_;
+    my @st = stat($path);
+    return 0 unless @st && -f _;
+
+    my ($uid, $gid, $perm) = KeepAttrs($st[4], $st[5], $st[2] & 07777);
+    $opts->{OWNER} = $uid unless defined $opts->{OWNER} || !defined $uid;
+    $opts->{GROUP} = $gid unless defined $opts->{GROUP} || !defined $gid;
+    $opts->{MODE} = sprintf("0%03o", $perm) unless defined $opts->{MODE};
+    return 1;
+}
+
 # Recursive delete. Does not follow symlinks.
 
 sub RealRemoveTree($) {
@@ -2465,16 +2482,8 @@ sub WriteFile {
 	return
     }
 
-    # Replacing a file - keep its attributes unless told otherwise. Uses stat()
-    # as a link is replaced by a file that may hold content from its target.
-    my @st = stat($destpath);
-    my $replacing = (@st && -f _);
-    if ($replacing) {
-	my ($uid, $gid, $perm) = KeepAttrs($st[4], $st[5], $st[2] & 07777);
-	$opts{OWNER} = $uid unless defined $opts{OWNER} || !defined $uid;
-	$opts{GROUP} = $gid unless defined $opts{GROUP} || !defined $gid;
-	$opts{MODE} = sprintf("0%03o", $perm) unless defined $opts{MODE};
-    }
+    # Replacing a file - keep its attributes unless told otherwise.
+    my $replacing = KeepFileAttrs($destpath, \%opts);
 
     MakeParent($destpath);
     my $temp = TempName($destpath, %opts);
@@ -2701,22 +2710,38 @@ sub geturl {
     }
 
     MakeParent($dest);
-    my $temp = TempName($dest, %{$optref});
-    if (defined $mtime) {
-	# Destination exists - set temp file mtime so Geturl can
-	# use If-Modified-Since appropriately
-	RealWriteFile($temp, "");
-	utime(time(), $mtime, $temp) or die $!;
-    }
+    my %opts = %{$optref};
+    my $temp = TempName($dest, %opts);
 
-    my $code = Geturl($url, $temp);
+    # Keep attributes of a file being replaced, unless told otherwise.
+    my $replacing = $update && KeepFileAttrs($origdest, \%opts);
+
+    # Keep content private until MoveTemp() sets the final mode (see
+    # WriteFile). Uses umask as some ways to download create their own file.
+    my $private = !$update || (defined $opts{MODE}
+	    && ($replacing || $opts{MODE} =~ /^\d/));
+    my $oldmask = umask();
+    umask(077) if $private;
+    my $code = eval {
+	if (defined $mtime) {
+	    # Destination exists - set temp file mtime so Geturl can
+	    # use If-Modified-Since appropriately
+	    RealWriteFile($temp, "");
+	    utime(time(), $mtime, $temp) or die $!;
+	}
+	Geturl($url, $temp);
+    };
+    my $err = $@;
+    umask($oldmask);
+    die $err if $err;
+
     if ($code == "304") {
 	# URL is not modified
 	debug("url is not modified: $url");
 	unlink($temp);
     } else {
 	MarkChange("copying $url to $origdest");
-	MoveTemp($temp, $dest, %{$optref});
+	MoveTemp($temp, $dest, %opts);
     }
 
     return $code;
