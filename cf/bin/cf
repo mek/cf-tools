@@ -3530,11 +3530,12 @@ sub get_host() {
                 require Sys::Hostname;
                 $cfhost = Sys::Hostname::hostname();
                 $cfhost =~ s/\..*//;
+
+                # Save cfhost for later runs. Not if it is from the
+                # environment, as that is meant for one run only.
+                WriteFile($hostfile, $cfhost);
             }
         }
-
-        # Save cfhost for later runs.
-        WriteFile($hostfile, $cfhost);
     }
     return $cfhost;
 }

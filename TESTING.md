@@ -57,6 +57,7 @@ cd cf/bin && prove -I. test-cf
 - Module names — paths are refused
 - Module operations — only registered ones run, and each module registers its own
 - `MODULE:FUNCTION` — results, and refusal of code and imported functions
+- `CF_HOST` — used for one run, not saved
 - Host file — section names, valid and malformed
 - Logging — info log, session ID, undo log
 - Checksums — internal/external comparison (requires `String::CRC::Cksum`),
@@ -99,7 +100,7 @@ If `File::Temp` is unavailable, the test script fails at compile time.
 ## Current baseline (2026-12-25, Perl 5.42.3, Fedora 44)
 
 ```
-436 tests, 436 ok, 0 failures
+443 tests, 443 ok, 0 failures
 17 skips: 4 "not root", 5 "no File::chmod", 7 "no String::CRC::Cksum",
           1 "not a debian platform"
 ```

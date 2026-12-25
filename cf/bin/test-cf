@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 436;
+use Test::More tests => 443;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2313,4 +2313,34 @@ EOF
         is(join(" ", sort @ops), $expected{$module}, "operations: $module registers its operations");
         is(join(" ", grep { $source !~ /^sub $_\b/m } @ops), "", "operations: $module defines them");
     }
+}
+
+# --- CF_HOST applies only to the run it is set for ---
+{
+    my $dir = "$tmpdir/cfhost";
+    mkdir($_) or die $! foreach ($dir, "$dir/in", "$dir/var");
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    # Get the host name that a run uses, from the warning about it
+    my $host = sub {
+        my ($name) = @_;
+        local %ENV = (%ENV, CF_PATH => "$dir/in", CF_VARDIR => "$dir/var", CF_FLAGS => "");
+        delete $ENV{$_} foreach qw(CF_SESSION CF_HOST);
+        $ENV{CF_HOST} = $name if defined $name;
+        my $out = `$^X $cf all 2>&1`;
+        return $out =~ /no definitions found for host: (.*)/ ? $1 : "?? $out";
+    };
+    my $own = $host->();
+    ok($own ne "" && $own !~ /\?\?/ && Cf::ReadFile("$dir/var/host") eq $own,
+        "CF_HOST: name of the system is used and saved by default") or diag($own);
+    is($host->("other"), "other", "CF_HOST: is used");
+    is($host->(), $own, "CF_HOST: is not used by later runs");
+
+    Cf::RealWriteFile("$dir/var/host", "permanent");
+    is($host->(), "permanent", "CF_HOST: name in the host file is used");
+    is($host->("other"), "other", "CF_HOST: overrides the host file");
+    is(Cf::ReadFile("$dir/var/host"), "permanent", "CF_HOST: host file is left alone");
+
+    unlink("$dir/var/host");
+    $host->("other");
+    ok(!-e "$dir/var/host", "CF_HOST: is not saved on first use either");
 }

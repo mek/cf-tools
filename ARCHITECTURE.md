@@ -98,7 +98,7 @@ All runtime state lives under `$CF_VARDIR` (default: `/var/lib/cf` for root,
 | `$vardir/log` | Log file (when `LOG` flag is set) |
 | `$vardir/cksum` | Tied DBM file for checksum cache, by absolute path |
 | `$vardir/cf-flags` | Persistent flag overrides (key=value) |
-| `$vardir/host` | Name of this host's configuration, saved from `CF_HOST` or the host name |
+| `$vardir/host` | Name of this host's configuration. Created from the host name; may be edited |
 | `$vardir/backup/` | Backups of replaced and removed files |
 | `$vardir/backup.map` | Tied DBM file mapping original paths to backups |
 | `$vardir/*.lock` | Lock files guarding the DBM files |

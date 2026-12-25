@@ -22,7 +22,7 @@ directory may contain:
 | `CF_VARDIR` | State directory. Defaults to `/var/lib/cf` (root) or `~/.cf` (user). |
 | `CF_PATH` | Colon-separated module search path. Built-in entries appended: `<scriptbase>/lib/cf`, `<scriptbase>`, `/var/lib/cf/inputs`. |
 | `CF_BASEDIR` | Legacy single-directory alternative to `CF_PATH`. |
-| `CF_HOST` | Name used to find this host's configuration. **Saved in `$CF_VARDIR/host` and used by later runs without `CF_HOST`.** Defaults to the saved name, or else the host name without its domain. |
+| `CF_HOST` | Name used to find this host's configuration. Applies only to the run it is set for. Defaults to the name in `$CF_VARDIR/host`, which is created from the host name without its domain. Edit that file to name a machine permanently. |
 | `CF_FLAGS` | Colon-delimited modal flags, e.g. `:INFORM=1:DRYRUN=0:`. Set by `SetFlags()`, inherited by child processes. |
 | `CF_SESSION` | Path to current session state directory. Set by `GetSession()`. |
 | `CF_UNAME` | Cached result of `uname`. Set by `get_uname()`. |

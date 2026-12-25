@@ -204,6 +204,9 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   **Incompatible:** a module must register its operations with `string_op`,
   `boolean_op` or `null_op`, except `configure`. All modules here do so now, which
   also completes their lists. Calls between modules are not affected.
+- **`CF_HOST` was remembered** (`cf/bin/cf`): using it once made later runs without it
+  use that host's configuration too. It now applies only to the run it is set for. To
+  name a machine permanently, put the name in the `host` file in `CF_VARDIR`.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,
