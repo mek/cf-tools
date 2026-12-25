@@ -217,6 +217,11 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   `cf`. It now gives the exit status or signal.
 - **`--log syslog:FACILITY` broke child processes** (`cf/bin/cf`): any `cf` started by `cf`
   failed with "unknown flag". Flag values with a `:` are now encoded in `CF_FLAGS`.
+- **`read_command` and `run` don't use a shell** (`cf/bin/cf`): special characters in
+  arguments could run other commands. Arguments are now passed exactly as given.
+  `read_command` got a `-quiet` option, and reports the exit status on failure.
+  **Incompatible:** a single string with pipes, redirects, quotes and so on is an
+  error; use `sh -c` for those. Arguments with extra quotes for the shell now keep them.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

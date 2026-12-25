@@ -89,10 +89,10 @@ sub is_installed {
 
     my $dpkg_mtime =  fileinfo("$dpkgdir/status")->mtime;
     if ($installed_mtime != $dpkg_mtime) {
-	my $out = read_command('dpkg', '-l', '\*', '|', 'grep', "'^ii'", '|', 'awk', '\'{ print $2 }\'');
-	chomp($out);
+	my $out = read_command('dpkg', '-l', '*');
 	foreach my $line (split("\n", $out)) {
-	    $installed{$line} = 1;
+	    # Installed packages have status "ii"
+	    $installed{$1} = 1 if $line =~ /^ii\s+(\S+)/;
 	}
 	$installed_mtime = $dpkg_mtime;
     }

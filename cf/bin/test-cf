@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 474;
+use Test::More tests => 495;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1809,7 +1809,7 @@ SCRIPT
 # --- read_command must handle any amount of output ---
 {
     # More than the old limit of 100000 bytes
-    my $out = eval { read_command($^X, '-e', q('print "x" x 300000, "end"')) };
+    my $out = eval { read_command($^X, '-e', 'print "x" x 300000, "end"') };
     is($@, "", "read_command: large output is not an error");
     ok(defined $out && length($out) == 300003 && $out =~ /xend$/,
         "read_command: large output is complete");
@@ -2521,4 +2521,94 @@ EOF
     Cf::SetFlags("TEMPDIR=");
     is((eval { join("|", grep { /^TEMPDIR/ } Cf::ParseFlagString($env)) } // "error"),
         "TEMPDIR=$dir/t:m%3Ap", "flags: ':' and '%' in a value are kept");
+}
+
+# --- run and read_command don't use a shell ---
+{
+    my $dir = "$tmpdir/noshell";
+    mkdir($dir) or die $!;
+    my @odd = ("a; echo X", "two  spaces", '*', '$HOME', "it's", '`id`', '|', '');
+    is(eval { read_command($^X, '-e', 'print join("!", @ARGV)', @odd) }, join("!", @odd),
+        "no shell: arguments are passed exactly");
+    is(eval { read_command("echo a   b") }, "a b\n", "no shell: string is split at spaces");
+    foreach my $cmd ("echo a | cat", "touch $dir/x > $dir/y", 'touch `echo x`', 'echo $HOME',
+            "LC_ALL=C touch $dir/x", "touch $dir/x; touch $dir/y") {
+        my $out = eval { read_command($cmd) };
+        my $err1 = $@;
+        eval { run($cmd) };
+        my $err2 = $@;
+        ok($err1 =~ /needs a shell/ && $err2 =~ /needs a shell/ && !-e "$dir/x" && !-e "$dir/y",
+            "no shell: refused: $cmd") or diag("$err1$err2");
+        unlink("$dir/x", "$dir/y");
+    }
+    Cf::SetFlags('DRYRUN=1');
+    eval { run("echo a | cat") };
+    like($@, qr/needs a shell/, "no shell: a dry run reports it too");
+    Cf::SetFlags('DRYRUN=0');
+    is(eval { read_command('sh', '-c', 'echo a | tr a b') }, "b\n",
+        "no shell: can be asked for explicitly");
+
+    my $stderr = sub {
+        my (@args) = @_;
+        open(my $saved, ">&", \*STDERR) or die $!;
+        open(STDERR, ">", "$dir/stderr") or die $!;
+        my $out = eval { read_command(@args) };
+        open(STDERR, ">&", $saved) or die $!;
+        return $out . Cf::RawReadFile("$dir/stderr");
+    };
+    my @noisy = ('sh', '-c', 'echo out; echo err >&2');
+    is($stderr->(@noisy), "out\nerr\n", "read_command: error output is shown");
+    is($stderr->('-quiet', @noisy), "out\n", "read_command: -quiet hides error output");
+
+    eval { read_command('sh', '-c', 'echo x; exit 3') };
+    is($@, "command failed (sh -c echo x; exit 3): exit status 3\n", "read_command: exit status");
+    eval { read_command('sh', '-c', 'kill -9 $$') };
+    like($@, qr/: killed by signal 9$/, "read_command: signal");
+    eval { read_command('-quiet', 'no-such-command-x') };
+    like($@, qr/^command failed \(no-such-command-x\): exit status 127$/,
+        "read_command: missing command");
+    eval { read_command() };
+    like($@, qr/no command/, "read_command: no arguments");
+    eval { run() };
+    like($@, qr/no command/, "run: no arguments");
+
+    # Modules, by reading their source
+    my $libdir = dirname($0) . "/../lib/cf";
+    my @bad = ();
+    foreach my $file (glob("$libdir/*/cf.pl")) {
+        my $source = Cf::RawReadFile($file);
+        # Look at the text between the parentheses of each call
+        while ($source =~ /\b(?:run|read_command)(\((?:[^()]|(?1))*\))/g) {
+            my $call = $1;
+            push(@bad, "$file: $call") if $call =~ /["'][^"']*(?:\||\d?>|LC_ALL=C )/;
+        }
+    }
+    is("@bad", "", "no shell: modules don't rely on one");
+}
+{
+    # Only extracted functions, not the module (see AGENTS.md)
+    package AptpkgTest;
+    use strict;
+    our ($dpkgdir, $installed_mtime, %installed, @command) = ("/nonexistent", -1);
+    sub get_options { return @_ }
+    sub fileinfo { return Cf::fileinfo(@_) }
+    # From dpkg on Ubuntu 22.04, shortened
+    sub read_command { @command = @_; return <<'EOF' }
+Desired=Unknown/Install/Remove/Purge/Hold
+| Status=Not/Inst/Conf-files/Unpacked/halF-conf/Half-inst/trig-aWait/Trig-pend
+|/ Err?=(none)/Reinst-required (Status,Err: uppercase=bad)
+||/ Name                        Version                                 Architecture Description
++++-===========================-=======================================-============-===========
+un  acl                         <none>                                  <none>       (no description available)
+ii  adduser                     3.118ubuntu5                            all          add and remove users and groups
+rc  oldpkg                      1.0                                     all          removed, ii  but not purged
+ii  libc6:amd64                 2.35-0ubuntu3                           amd64        GNU C Library: Shared libraries
+EOF
+    my $source = Cf::RawReadFile(main::dirname($0) . "/../lib/cf/aptpkg/cf.pl");
+    my ($sub) = ($source =~ /^(sub is_installed\b.*?^\}\n)/ms);
+    eval("$sub 1") or die $@;
+    main::ok(is_installed("adduser") && !is_installed("acl") && !is_installed("oldpkg"),
+        "aptpkg: installed packages");
+    main::is(join(" ", sort keys %installed), "adduser libc6:amd64", "aptpkg: nothing else is listed");
+    main::is(join("|", @command), "dpkg|-l|*", "aptpkg: command");
 }

@@ -280,6 +280,7 @@ my %parse_opt = (
     TIMEOUT => \&parse_int,
     CHDIR => \&parse_string,
     PREVIEW => '',
+    QUIET => '',
     SLOPPY_DAEMON => '',
 
     TEMPDIR => \&parse_string,
@@ -3436,7 +3437,7 @@ sub ExecChild {
     eval {
 	$setup->();
 	no warnings 'exec';	# we report failure ourselves
-	exec(@args) or die "can't exec $args[0]: $!\n";
+	exec { $args[0] } @args or die "can't exec $args[0]: $!\n";
     };
     print(STDERR $@);
     POSIX::_exit(127);
@@ -3444,8 +3445,37 @@ sub ExecChild {
 
 # Run command as specified user. Throws exception if command fails.
 
+# Get command as a list, so that it can be run without a shell. A single string
+# is split at whitespace. Refuse one that a shell would treat differently.
+
+sub CommandArgs(@) {
+    my (@args) = @_;
+    if (@args == 1) {
+	my $cmd = $args[0];
+	if ($cmd =~ /[\$&*(){}\[\]'";\\|?<>~`\n]/ || $cmd =~ /^\s*\w+=/) {
+	    die "command needs a shell, which is not used: $cmd\n"
+		    . "  pass arguments separately, or use: sh -c COMMAND\n";
+	}
+	@args = split(' ', $cmd);
+    }
+    die "no command specified\n" if !@args || !length($args[0]);
+    return @args;
+}
+
+# Close pipe from a command. Throw error with the reason if the command failed.
+
+sub CloseCommand($) {
+    my ($fh) = @_;
+    return if close($fh);
+    # $! is only set if close itself failed
+    die "$!\n" if $! != 0;
+    die "killed by signal " . ($? & 127) . "\n" if $? & 127;
+    die "exit status " . ($? >> 8) . "\n";
+}
+
 sub run {
     my ($optref, @args) = get_options(\%parse_opt, @_);
+    @args = CommandArgs(@args);
     my $user = $optref->{OWNER};
     my $dir = $optref->{CHDIR};
     my $timeout = $optref->{TIMEOUT} || 0;
@@ -3476,12 +3506,7 @@ sub run {
 		    chomp($line);
 		    Info($line) if ($line =~ /\S/);
 		}
-		if (!close(PIPE)) {
-		    # $! is only set if close itself failed
-		    die "$!\n" if $! != 0;
-		    die "killed by signal " . ($? & 127) . "\n" if $? & 127;
-		    die "exit status " . ($? >> 8) . "\n";
-		}
+		CloseCommand(*PIPE);
 		1;
 	    };
 	    my $err = $@;
@@ -3537,15 +3562,26 @@ push(@EXPORT, '&run');
 # Run command and return the output. Throw error if it fails. This command
 # should not have any side effects as it WILL be run in no-update mode.
 
-sub ReadCommand($) {
-    my ($command) = @_;
-    open(PIPE, "$command |") or die "command failed $!: $command\n";
-    my $buffer = join('', <PIPE>);
-    close(PIPE) or die "command failed $!: $command\n";
-    return $buffer;
-}
 sub read_command {
-    ReadCommand(join(' ', @_));
+    my ($optref, @args) = get_options(\%parse_opt, @_);
+    @args = CommandArgs(@args);
+
+    my $pid = open(my $pipe, "-|");
+    die "can't fork: $!\n" if !defined $pid;
+    if ($pid == 0) {
+	# child
+	ExecChild(sub {
+	    if ($optref->{QUIET}) {
+		open(STDERR, '>', '/dev/null')
+			or die "can't write to /dev/null: $!\n";
+	    }
+	}, @args);
+	# NOTREACHED
+    }
+    my $buffer = join('', <$pipe>);
+    eval { CloseCommand($pipe) };
+    die "command failed (@args): $@" if $@;
+    return $buffer;
 }
 push(@EXPORT, '&read_command');
 
@@ -3654,24 +3690,24 @@ sub getos {
 		$osname = 'debian';
 		$version = ReadFile($deb_file);
 	    }
-	    ($cpu) = split(" ", ReadCommand("uname -m"));
+	    ($cpu) = split(" ", read_command("uname -m"));
 
 	    my ($majorversion) = split(/\./, $version);
 	    $platform = "$osname-$majorversion-$cpu";
 	} elsif ( $class eq 'aix' ) {
 	    $osname = 'aix';
-	    ($version, $cpu) = split(" ", ReadCommand("uname -vm"));
+	    ($version, $cpu) = split(" ", read_command("uname -vm"));
 	} elsif ( $class eq 'darwin' ) {
 	    $osname = 'darwin';
 	    # macOS version from sw_vers (e.g. "14.1.2")
-	    $version = ReadCommand("sw_vers -productVersion");
+	    $version = read_command("sw_vers -productVersion");
 	    chomp($version);
-	    ($cpu) = split(" ", ReadCommand("uname -m"));
+	    ($cpu) = split(" ", read_command("uname -m"));
 	    my ($majorversion) = split(/\./, $version);
 	    $platform = "$osname-$majorversion-$cpu";
 	} else {
 	    $osname = $class;
-	    ($version, $cpu) = split(" ", ReadCommand("uname -rm"));
+	    ($version, $cpu) = split(" ", read_command("uname -rm"));
 	}
 	$os{class} = $class;
 	$os{name} = $osname;
@@ -4534,7 +4570,7 @@ cf [I<options>] I<cf-command> [I<comand-options>] [I<arg> ..]
    				(periodic maintenance)
    rcopy src-url dest		Copy files from network volume to dest
    require module ..		Configure modules (if not already configured)
-   run cmd arg ..		Execute external command
+   run cmd arg ..		Execute external command (without a shell)
    setline path pat line	Make sure file contains line
    showlog			Return contents of current log.
    tidy file ..			Remove specified files

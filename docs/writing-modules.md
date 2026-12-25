@@ -265,11 +265,15 @@ owner and group where permitted, unless options say otherwise.
 | Function | Purpose |
 |---|---|
 | `run([OPTS], COMMAND, ARG ...)` | Run a command that changes something. Fails if it does. Skipped in a dry run |
-| `read_command(COMMAND, ARG ...)` | Return the output of a command. Always runs |
+| `read_command([-quiet], COMMAND, ARG ...)` | Return the output of a command. Always runs |
 
-`run` with separate arguments does not use a shell; with a single string it may.
-`read_command` always joins its arguments and uses a shell, so never pass it
-text you don't control.
+Neither uses a shell. Separate arguments are passed exactly as they are, so don't add
+quotes for a shell. A single string, such as `"uname -m"`, is split at spaces. If it has
+characters that are special to a shell, it is an error. If you do need a shell, ask for
+it, and never put text you don't control in the command:
+`read_command('sh', '-c', 'ps ax | wc -l')`.
+
+`read_command -quiet` hides error output of the command.
 
 Options of `run`: `-user NAME` (error if `cf` can't switch to that user),
 `-chdir DIR`, `-timeout SECONDS`, `-preview` (run even in a dry run) and

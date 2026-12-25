@@ -172,15 +172,11 @@ up; only tables of contents and dry-run hard links are kept in `%file_info`. A
 changed modification time is seen at once. The `lstat()` in the `brew` module is
 harmless but not needed. Referred to as E1 in older `STATUS.md` entries.
 
-### B. `read_command`/`ReadCommand` invokes shell
+### B. `read_command`/`ReadCommand` invokes shell — done
 
-`read_command(@args)` joins arguments and passes to `open(PIPE, "$cmd |")`
-(`ReadCommand` in `cf/bin/cf`), invoking the shell. Same injection class as the
-`run()` single-string issue.
-
-*Proposed fix:* Rewrite to use `open(PIPE, "-|")` with `exec(LIST)`,
-matching the `GeturlCurl` pattern. Tradeoff: changes behavior for any
-existing callers that depend on shell features (pipes, redirects).
+Decided by the principal and done on 2026-12-25. `read_command` and `run` never use a
+shell. A single string is split at spaces, and refused if it has shell characters.
+Referred to as E2 in older `STATUS.md` entries.
 
 ### C. `LoadPerlMod` string eval inherits engine file lexicals
 
@@ -214,7 +210,6 @@ and have not been reproduced.
 - `testmod NAME` ignores the name and tests nothing.
 - `helpmodules` never shows descriptions, even for modules with a `#BRIEF:` line.
 - `setline` on an empty file leaves a blank first line.
-- `read_command` does not say with which exit status a command failed.
 - `--help` exits with status 1.
 
 **Modules**

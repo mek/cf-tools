@@ -31,7 +31,8 @@ cd cf/bin && prove -I. test-cf
 - `fix()` — recursive mode/dirmode
 - `makelink()` — symlink creation, convergence, parent creation
 - Command line — accepted and refused commands, aliases, `all`, help list
-- `read_command()` — large and empty output, failure
+- `run()` and `read_command()` without a shell — exact arguments, refused strings
+- `read_command()` — large and empty output, failure, `-quiet`
 - `purge()` — obsolete checksum and backup entries
 - `Backup()` — file and directory backup, permissions of backups
 - `copy()` — mode, privacy of the temporary copy, retry after a failed check, checksum convergence, dry-run, recursion, hardlink,
@@ -100,7 +101,7 @@ If `File::Temp` is unavailable, the test script fails at compile time.
 ## Current baseline (2026-12-25, Perl 5.42.3, Fedora 44)
 
 ```
-474 tests, 474 ok, 0 failures
+495 tests, 495 ok, 0 failures
 18 skips: 4 "not root", 6 "no File::chmod", 7 "no String::CRC::Cksum",
           1 "not a debian platform"
 ```

@@ -278,7 +278,7 @@ sub RpmStamp {
 # On newer systems yum is a link to dnf5, which has other group commands.
 sub IsDnf5 {
     if (!defined $is_dnf5) {
-        $is_dnf5 = (read_command("yum --version 2>/dev/null") =~ /^dnf5\b/) ? 1 : 0;
+        $is_dnf5 = (read_command('-quiet', 'yum', '--version') =~ /^dnf5\b/) ? 1 : 0;
     }
     return $is_dnf5;
 }
@@ -292,17 +292,17 @@ sub GroupCommand {
 
 # Get names and aliases of installed groups.
 sub InstalledGroups {
+    my @yum = ('-quiet', 'env', 'LC_ALL=C', 'yum');
     if (IsDnf5()) {
         # Without --hidden groups such as "core" are left out
         return ParseGroupTable(
-            read_command("LC_ALL=C yum group list --installed --hidden 2>/dev/null") .
-            read_command("LC_ALL=C yum environment list --installed 2>/dev/null"));
+            read_command(@yum, 'group', 'list', '--installed', '--hidden') .
+            read_command(@yum, 'environment', 'list', '--installed'));
     }
     # CentOS 4 yum doesn't have group aliases
     my $has_alias = ($major_ver ne '4');
-    my $command = $has_alias ? "yum -v grouplist hidden" : "yum grouplist";
-    return ParseGroupList(
-        read_command("LC_ALL=C $command 2>/dev/null"), $has_alias);
+    my @list = $has_alias ? ('-v', 'grouplist', 'hidden') : ('grouplist');
+    return ParseGroupList(read_command(@yum, @list), $has_alias);
 }
 
 # Parse the group list of dnf5, a table with columns: ID, Name, Installed
