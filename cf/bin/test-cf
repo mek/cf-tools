@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 335;
+use Test::More tests => 355;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1141,15 +1141,11 @@ EOF_M3SCRIPT
     my $libdir = dirname($0) . "/../lib/cf";
     my $pkg_source = Cf::RawReadFile("$libdir/package/cf.pl");
 
-    # Functional: dispatcher behavior on this platform. getos("name") on
-    # Fedora is 'fedora', which the dispatcher does not map (it handles
-    # rhel/debian/darwin only), so loading package dies here; on a
-    # supported OS it loads and returns a ModuleWrap. Finding recorded
-    # in STATUS.md: getos can produce names (fedora, redhat) that the
-    # dispatcher does not handle.
+    # Functional: dispatcher behavior on this platform. On a supported OS
+    # it loads and returns a ModuleWrap, on others it dies.
     my $osname = getos("name");
     my $pkg = eval { Cf::GetModule("package") };
-    if ($osname =~ /^(rhel|debian|darwin)$/) {
+    if ($osname =~ /^(rhel|redhat|fedora|debian|darwin)$/) {
         ok(!$@ && $pkg, "M5 package: loads on supported OS ($osname)") or diag("load error: $@");
         is(ref($pkg), 'Cf::ModuleWrap', "M5 package: returns Cf::ModuleWrap");
     } else {
@@ -1159,8 +1155,8 @@ EOF_M3SCRIPT
     }
 
     # Source inspection: dispatch table and delegation (stable across platforms)
-    like($pkg_source, qr/\$osname eq "rhel".*?get_module\("yumpkg"\)/s,
-        "M5 package: maps rhel to yumpkg");
+    like($pkg_source, qr/\$osname =~ \/\^\(rhel\|redhat\|fedora\)\$\/\) \{\s*\$svc_realpkg = get_module\("yumpkg"\)/,
+        "M5 package: maps rhel, redhat and fedora to yumpkg");
     like($pkg_source, qr/\$osname eq "debian".*?get_module\("aptpkg"\)/s,
         "M5 package: maps debian to aptpkg");
     like($pkg_source, qr/\$osname eq "darwin".*?get_module\("brew"\)/s,
@@ -1864,4 +1860,131 @@ SCRIPT
     eval { copy(-copytype => 'md5', "$src/empty", "$tmpdir/md5empty") };
     ok($@ eq "" && -f "$tmpdir/md5empty", "copy md5: empty file is copied")
         or diag($@);
+}
+
+# --- yumpkg: yum, dnf4 and dnf5 ---
+{
+    # Only helpers are extracted and run, with fake commands. The module
+    # itself is not executed (see AGENTS.md).
+    package YumpkgTest;
+    use strict;
+    our ($rpmdir, $major_ver, %installed, $installed_stamp, $groups_loaded, $is_dnf5);
+    our (%output, @commands);
+
+    sub get_options { return @_ }
+    sub fileinfo { return Cf::fileinfo(@_) }
+    sub TranslatePackage { return $_[0] }
+    sub read_command {
+        my $command = join(' ', @_);
+        push(@commands, $command);
+        foreach my $key (keys %output) {
+            return $output{$key} if index($command, $key) >= 0;
+        }
+        die "unexpected command: $command\n";
+    }
+    my $source = Cf::RawReadFile(main::dirname($0) . "/../lib/cf/yumpkg/cf.pl");
+    foreach my $name (qw(is_installed RpmStamp IsDnf5 GroupCommand
+            InstalledGroups ParseGroupTable ParseGroupList)) {
+        my ($sub) = ($source =~ /^(sub $name\b.*?^\}\n)/ms);
+        eval($sub // "die 'no $name'");
+        main::ok($@ eq "", "yumpkg: helper $name found") or main::diag($@);
+    }
+
+    # Forget everything, and pretend to be a system with these commands
+    my $system = sub {
+        ($major_ver, %output) = @_;
+        %installed = @commands = ();
+        ($installed_stamp, $groups_loaded, $is_dnf5) = (undef, 0, undef);
+    };
+    my $installed = sub { return join(" ",
+        map { eval { is_installed($_) } ? "yes" : $@ ? "error" : "no" } @_) };
+    my $rpm = "bash.x86_64/glibc.i686/glibc.x86_64/python3.12.x86_64/";
+    $rpmdir = "$tmpdir/rpmdb";
+    mkdir($rpmdir) or die $!;
+    my $db = sub { Cf::RealWriteFile("$rpmdir/$_[0]", $_[1]) };
+
+    # Output of dnf5 5.4.9 on Fedora 44, shortened
+    my @dnf5 = ('44',
+        'yum --version' => "dnf5 version 5.4.9.0\ndnf5 plugin API version 2.0\n",
+        'rpm -qa' => $rpm,
+        'group list --installed --hidden' => <<'EOF',
+ID                        Name                              Installed
+core                      Core                                    yes
+development-tools         Development Tools                       yes
+c-development             C Development Tools and Libraries       yes
+milkymist                 Milkymist                                no
+Groups: 4 (3 installed, 1 available)
+EOF
+        'environment list --installed' => <<'EOF');
+ID                              Name               Installed
+workstation-product-environment Fedora Workstation       yes
+EOF
+    # yum 3 and dnf4
+    my $list = <<'EOF';
+Loaded plugins: fastestmirror
+Available Environment Groups:
+   Minimal Install (minimal)
+Installed Environment Groups:
+   Server with GUI (graphical-server-environment)
+Installed Groups:
+   Development Tools (development)
+   KDE (K Desktop Environment) (kde-desktop)
+Installed Language Groups:
+   Arabic Support (arabic-support) [ar]
+Available Groups:
+   Milkymist (milkymist)
+Done
+EOF
+    my @yum = ('7', 'yum --version' => "3.4.3\n  Installed: rpm-4.11.3\n",
+        'rpm -qa' => $rpm, 'yum -v grouplist' => $list);
+
+    $system->(@dnf5);
+    $db->('rpmdb.sqlite', 'one');
+    main::is($installed->('bash', 'bash.x86_64', 'glibc.i686', 'python3.12', 'zsh'),
+        "yes yes yes yes no", "yumpkg: installed packages");
+    main::is(scalar(grep { /yum/ } @commands), 0,
+        "yumpkg: groups are not listed when only packages are used");
+    main::is($installed->('@core', '@development-tools', '@Development Tools',
+            '@workstation-product-environment', '@milkymist', '@ID', '@Groups:'),
+        "yes yes yes yes no no no", "yumpkg: installed groups with dnf5");
+    main::is(join(" ", eval { GroupCommand('install') }, eval { GroupCommand('remove') }),
+        "group install group remove", "yumpkg: group commands for dnf5");
+
+    $system->(@yum);
+    main::is($installed->('@development', '@Development Tools', '@kde-desktop',
+            '@KDE (K Desktop Environment)', '@graphical-server-environment',
+            '@arabic-support', '@milkymist', '@minimal', '@Done'),
+        "yes yes yes yes yes yes no no no", "yumpkg: installed groups with yum");
+    main::is(join(" ", eval { GroupCommand('install') }, eval { GroupCommand('remove') }),
+        "groupinstall groupremove", "yumpkg: group commands for yum");
+
+    $system->(@yum, 'yum -v grouplist' => "Available Groups:\n   Milkymist (milkymist)\nDone\n");
+    main::is($installed->('@milkymist', '@Milkymist'), "no no",
+        "yumpkg: available groups don't count if none are installed");
+
+    $system->('4', 'yum --version' => "2.4.3\n", 'rpm -qa' => $rpm,
+        'yum grouplist' => "Installed Groups:\n   Editors\n   Tools (old)\nAvailable Groups:\n   Games\n");
+    main::is($installed->('@Editors', '@Tools (old)', '@Games'), "yes yes no",
+        "yumpkg: installed groups with CentOS 4 yum");
+
+    # Changes made by others while cf is running
+    foreach my $file ('Packages', 'rpmdb.sqlite', 'rpmdb.sqlite-wal') {
+        $system->(@dnf5);
+        $db->($file, 'before');
+        my $first = $installed->('bash', 'zsh', '@core');
+        $output{'rpm -qa'} = "zsh.x86_64/";
+        $output{'group list --installed --hidden'} = "";
+        my $same = $installed->('bash', 'zsh', '@core');
+        $db->($file, 'after it');
+        main::is(join("|", $first, $same, $installed->('bash', 'zsh', '@core')),
+            "yes no yes|yes no yes|no yes no",
+            "yumpkg: changed package database is noticed ($file)");
+        unlink("$rpmdir/$file");
+    }
+
+    # The parts that change packages are only inspected
+    main::is(scalar(() = $source =~ /run\('yum', '-y', GroupCommand\('(?:install|remove)'\)/g), 2,
+        "yumpkg: groups are installed and removed with the right command");
+    main::is(scalar(() = $source =~ /\} else \{\s*\$installed_stamp = undef;/g), 2,
+        "yumpkg: package list is read again after changes");
 }

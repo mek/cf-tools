@@ -28,9 +28,9 @@ module set shipped in `cf/lib/cf/`:
 | `account` | User and group management | Linux, BSD |
 | `aptpkg` | apt/dpkg package management | Debian/Ubuntu |
 | `brew` | Homebrew package management | macOS |
-| `package` | Dispatches to yumpkg/aptpkg/brew by OS | RHEL/CentOS, Debian/Ubuntu, macOS |
+| `package` | Dispatches to yumpkg/aptpkg/brew by OS | RHEL/CentOS/Fedora, Debian/Ubuntu, macOS |
 | `sysvinit` | SysV init service control | Linux, BSD |
-| `yumpkg` | yum package management | RHEL/CentOS |
+| `yumpkg` | Package management with yum, dnf4 or dnf5 | RHEL/CentOS/Fedora |
 
 Three loading styles, checked in order by `GetModule()`:
 

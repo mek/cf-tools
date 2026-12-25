@@ -4,10 +4,41 @@ Last updated: 2026-12-25
 
 ---
 
-## Documentation update (2026-12-25) — latest unit
+## M6: Fedora support (2026-12-25) — latest unit
 
-**Authorization:** principal asked for the documents to be updated. One local
-commit on `dev`. Not pushed: this and the six commits before it.
+**Authorization:** principal chose to update `yumpkg` to handle both yum and dnf5,
+rather than add a separate module. One local commit on `dev`, not pushed.
+Everything before it is on `origin/dev` (`7339440`, pushed with approval).
+
+| Change | Reason |
+|---|---|
+| `package` maps `fedora` and `redhat` to `yumpkg` | It died on them |
+| `yum group install`/`remove` with dnf5 | dnf5 rejects `groupinstall` and `groupremove` |
+| Group list of dnf5 is read, including hidden and environment groups | Different format; without `--hidden`, `core` looks uninstalled |
+| All rpm database files are watched, and the list is rebuilt on a change | Only the old `Packages` file was watched; removed packages stayed listed |
+| Groups are looked up whenever asked for | Only happened if `yumpkg`'s own `required` had a group |
+
+The last two also change behavior on RHEL and CentOS.
+
+**Evidence:** `perl -I. test-cf` 355 ok, 0 failures; the new tests against the old
+module: 22 failures, of which 7 only say that a helper does not exist yet.
+`sh test-rel` 41 passed; `perl -wc cf/bin/cf` 0 warnings. The query helpers gave
+right answers with the real `rpm` and dnf5 on Fedora 44, and parsed a real dnf4
+list.
+
+**Not verified:** installing or removing anything, as `AGENTS.md` prohibits running
+`yumpkg`. RHEL and CentOS: the yum 3 and CentOS 4 samples in the tests were written
+from knowledge of the format, not captured.
+
+**Next (proposed):** try `yumpkg` in a disposable Fedora and a RHEL-like container,
+if the principal permits running it there.
+
+---
+
+## Documentation update (2026-12-25)
+
+**Authorization:** principal asked for the documents to be updated. One commit on
+`dev`, pushed later with the six before it.
 
 **Done:**
 - `docs/writing-modules.md` written in full, replacing the skeleton.

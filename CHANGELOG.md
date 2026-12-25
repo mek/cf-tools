@@ -20,6 +20,12 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 
 ### Changed
 
+- **Fedora support in `package` and `yumpkg`**: `package` accepts `fedora` and
+  `redhat`, and `yumpkg` works with dnf5 as well as yum and dnf4.
+- `yumpkg` checks whether a group is installed whenever it is asked about one,
+  not only if its own `required` setting has a group. Before, groups requested
+  through `package` were installed again on each run, and never removed.
+  Environment groups are recognized too.
 - Documentation brought in line with the code. `docs/writing-modules.md` is now a
   complete guide. Added `CF_HOST`, the `cf-flags` file and all state files.
   Corrected: only a module's own `site.ini` is read, and `--include` and
@@ -176,6 +182,9 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   each time, and `-verify md5` always failed.
 - **MD5 copy of an empty file crashed** (`cf/bin/cf`) if the destination did not
   exist yet, for `copy` and `rcopy`.
+- **`yumpkg` had an outdated list of packages**: it was never refreshed with newer
+  rpm database formats, and removed packages stayed in it.
+- **`yumpkg` took available groups for installed** if no group was installed.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

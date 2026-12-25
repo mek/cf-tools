@@ -52,6 +52,8 @@ cd cf/bin && prove -I. test-cf
 - Module loading — `cf.pl`, `configure.pl` and script styles, caching, dispatch,
   registered operations, `initshellmodule()`
 - `getos()` — values for this system, caching, `CF_OS` export
+- `yumpkg` helpers — installed packages and groups, and group commands, with sample
+  output of yum, dnf4 and dnf5 (no real commands are run)
 - Logging — info log, session ID, undo log
 - Checksums — internal/external comparison (requires `String::CRC::Cksum`),
   file names containing shell commands, and cache entries for relative paths
@@ -93,7 +95,7 @@ If `File::Temp` is unavailable, the test script fails at compile time.
 ## Current baseline (2026-12-25, Perl 5.42.3, Fedora 44)
 
 ```
-335 tests, 335 ok, 0 failures
+355 tests, 355 ok, 0 failures
 17 skips: 4 "not root", 5 "no File::chmod", 7 "no String::CRC::Cksum",
           1 "not a debian platform"
 ```

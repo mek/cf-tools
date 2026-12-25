@@ -78,7 +78,7 @@ makes `aptpkg` and `yumpkg` install the files they come with:
 | `make_homes_matching` | `""` | account |
 | `make_homes_mode` | `""` | account |
 | `required` | `""` | aptpkg, yumpkg, brew, package |
-| `reltag` | `""` | aptpkg, yumpkg |
+| `reltag` | `""` | aptpkg, yumpkg (not useful with dnf5, which does not use `/etc/yum.conf`) |
 | `environ` | `"debian"` or `"centos"` | yumpkg (`aptpkg` no longer uses it) |
 | `services` | `""` | sysvinit |
 | `services_nostart` | `""` | sysvinit |

@@ -7,7 +7,7 @@ my $required = $this_vars->{required} // "";
 
 my $osname = getos("name");
 my $svc_realpkg;
-if ($osname eq "rhel") {
+if ($osname =~ /^(rhel|redhat|fedora)$/) {
     $svc_realpkg = get_module("yumpkg");
 } elsif ($osname eq "debian") {
     $svc_realpkg = get_module("aptpkg");

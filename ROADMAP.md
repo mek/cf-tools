@@ -73,17 +73,14 @@ and are explicitly marked.
   `LoadPerlMod`, `CallModule`)
 - [x] **M4:** Add functional tests for `getos` (OS detection, version parsing)
 - [x] **M5:** Add functional tests for `package` dispatcher
-- [ ] **M6 (accepted 2026-12-24, deferred; needs rescoping):** Make
-  `cf package:*` work on Fedora. `package/cf.pl` only handles
-  rhel/debian/darwin, so it dies on the `fedora` and `redhat` names that
-  `getos` reports. Mapping them to `yumpkg` is not enough. Found on Fedora 44:
-  - `yumpkg` watches `/var/lib/rpm/Packages` to notice changes. That file does
-    not exist (the database is `rpmdb.sqlite`), so its list of installed
-    packages is read once and never refreshed.
-  - `yum` is `dnf5`, which rejects the `groupinstall`, `groupremove` and
-    `grouplist` commands that `yumpkg` uses. `yum group list` works.
-  - On other Red Hat derivatives, such as AlmaLinux and Rocky, `getos` reports
-    `redhat` with version `unknown` (from reading the code).
+- [x] **M6:** `cf package:*` works with Fedora. `package` maps `fedora` and
+  `redhat` to `yumpkg`, which now supports dnf5 as well as yum and dnf4, and
+  notices changes to all rpm database formats. Tests: 335 → 355. Installing and
+  removing has not been tried on a real system. Left over:
+  - With `reltag` set, `yumpkg` writes `/etc/yum.conf` and
+    `/etc/yum/pluginconf.d`. dnf5 has its settings in `/etc/dnf`.
+  - On AlmaLinux and Rocky `getos` reports `redhat` with version `unknown` (from
+    reading the code).
 
 ### Code quality — hygiene
 

@@ -50,8 +50,8 @@ shows the manual. Use `-n` for a dry run and `-I` to see what changes.
 ## Platform support
 
 Developed and tested on Linux (Fedora). macOS and BSD code exists but is not
-tested. The `package` module does not work on Fedora yet (M6 in
-[ROADMAP.md](ROADMAP.md)).
+tested. The `package` module supports RHEL, CentOS, Fedora, Debian, Ubuntu and
+macOS, but installing and removing packages has not been tested on Fedora.
 
 ## Tree layout
 
@@ -71,7 +71,7 @@ cf/
     brew/           Homebrew package module (macOS)
     package/        Package dispatcher (yumpkg, aptpkg, or brew)
     sysvinit/       SysV init service control + init-template
-    yumpkg/         yum package module (RHEL/CentOS)
+    yumpkg/         yum/dnf package module (RHEL/CentOS/Fedora)
 docs/
     config-format.md    Configuration file formats
     writing-modules.md  Module authoring guide

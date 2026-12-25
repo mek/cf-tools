@@ -18,8 +18,14 @@ my $now = sprintf "%02d:%02d.%02d%02d%02d",
 # package.
 my %installed = ();
 
-# Timestamp when $isntalled was collected.
-my $installed_mtime = -1;
+# State of the rpm database when %installed was collected.
+my $installed_stamp;
+
+# Does %installed include groups?
+my $groups_loaded = 0;
+
+# Is yum really dnf5? Undefined until checked.
+my $is_dnf5;
 
 my $major_ver = getos("version");
 $major_ver =~ s/([0-9]+)\.?.*/$1/;
@@ -80,7 +86,7 @@ sub RealInstall {
             run('yum', '-y', 'install', @wanted);
         }
         if (scalar(@groups_wanted)) {
-            run('yum', '-y', 'groupinstall', @groups_wanted);
+            run('yum', '-y', GroupCommand('install'), @groups_wanted);
         }
         if (!updating()) {
             # Fake out rpm inventory.
@@ -90,6 +96,8 @@ sub RealInstall {
             foreach my $pkg (@groups_wanted) {
                 $installed{"\@$pkg"} = 1;
             }
+        } else {
+            $installed_stamp = undef;
         }
     }
     if (scalar(@unwanted) || scalar(@groups_unwanted)) {
@@ -101,7 +109,7 @@ sub RealInstall {
             run('yum', '-y', 'remove', @unwanted);
         }
         if (scalar(@groups_unwanted)) {
-            run('yum', '-y', 'groupremove', @groups_unwanted);
+            run('yum', '-y', GroupCommand('remove'), @groups_unwanted);
         }
         if (!updating()) {
             # Fake out rpm inventory.
@@ -111,6 +119,8 @@ sub RealInstall {
             foreach my $pkg (@groups_unwanted) {
                 delete $installed{"\@$pkg"};
             }
+        } else {
+            $installed_stamp = undef;
         }
     }
 
@@ -182,8 +192,12 @@ sub is_installed {
 
     $pkg = TranslatePackage($pkg);
 
-    my $rpm_mtime =  fileinfo("$rpmdir/Packages")->mtime;
-    if ($installed_mtime != $rpm_mtime) {
+    my $stamp = RpmStamp();
+    if (!defined $installed_stamp || $installed_stamp ne $stamp) {
+        # Start over, so that removed packages are forgotten
+        %installed = ();
+        $groups_loaded = 0;
+
         # Populate installed with installed packages
         my $out = read_command('rpm', '-qa', '--qf', "%{NAME}.%{ARCH}/");
         chomp($out);
@@ -196,33 +210,16 @@ sub is_installed {
 	    $line =~ s/\.\w+$//;
             $installed{$line} = 1;
         }
+        $installed_stamp = $stamp;
+    }
 
-        # If groups are involved see what groups are installed
-        if ($required =~ '@') {
-            # Populate installed with installed groups
-            # prepend an '@' to protect against collisions
-            if ($major_ver == 4) {
-                # CentOS 4 yum doesn't have group aliases
-                $out = read_command("yum grouplist 2>/dev/null");
-            } else {
-                $out = read_command("yum -v grouplist 2>/dev/null");
-            }
-            my $start = 'Installed Groups:\n';
-            my $end = 'Available Groups:';
-            $out =~ s/.*$start(.*)$end.*/$1/sm;
-            foreach my $line (split("\n", $out)) {
-                if ($major_ver == 4) {
-                    $line =~ s/\s*(.*)/\@$1/;
-                    $installed{$line} = 1;
-                } else {
-                    $line =~ s/\s*(.*) \((.*)\)/\@$1|\@$2/;
-                    my @names = split '\|', $line;
-                    $installed{$names[0]} = 1;
-                    $installed{$names[1]} = 1;
-                }
-            }
+    # Listing groups is slow, so only do it when asked about one.
+    # Groups have an '@' prepended to protect against collisions.
+    if ($pkg =~ /^@/ && !$groups_loaded) {
+        foreach my $group (InstalledGroups()) {
+            $installed{"\@$group"} = 1;
         }
-        $installed_mtime = $rpm_mtime;
+        $groups_loaded = 1;
     }
 
     # Return true if package list has line matching desired packages.
@@ -261,6 +258,83 @@ sub check_aide {
 
 #--------
 # Private routine
+
+# Describe the state of the rpm database. Changes when packages are installed
+# or removed. Which of these files exist depends on the version of rpm.
+sub RpmStamp {
+    my $stamp = "";
+    foreach my $file ('Packages', 'Packages.db', 'rpmdb.sqlite',
+            'rpmdb.sqlite-wal') {
+        my $info = fileinfo("$rpmdir/$file");
+        if ($info->exist()) {
+            $stamp .= join(":", $file, $info->mtime, $info->size) . "/";
+        }
+    }
+    return $stamp;
+}
+
+# On newer systems yum is a link to dnf5, which has other group commands.
+sub IsDnf5 {
+    if (!defined $is_dnf5) {
+        $is_dnf5 = (read_command("yum --version 2>/dev/null") =~ /^dnf5\b/) ? 1 : 0;
+    }
+    return $is_dnf5;
+}
+
+# Get yum arguments to install or remove groups. "yum group install" is not
+# known by old versions of yum, and "yum groupinstall" not by dnf5.
+sub GroupCommand {
+    my ($action) = @_;
+    return IsDnf5() ? ('group', $action) : ("group$action");
+}
+
+# Get names and aliases of installed groups.
+sub InstalledGroups {
+    if (IsDnf5()) {
+        # Without --hidden groups such as "core" are left out
+        return ParseGroupTable(
+            read_command("LC_ALL=C yum group list --installed --hidden 2>/dev/null") .
+            read_command("LC_ALL=C yum environment list --installed 2>/dev/null"));
+    }
+    # CentOS 4 yum doesn't have group aliases
+    my $has_alias = ($major_ver ne '4');
+    my $verbose = $has_alias ? "-v " : "";
+    return ParseGroupList(
+        read_command("LC_ALL=C yum ${verbose}grouplist 2>/dev/null"), $has_alias);
+}
+
+# Parse the group list of dnf5, a table with columns: ID, Name, Installed
+sub ParseGroupTable {
+    my ($out) = @_;
+    my @groups = ();
+    foreach my $line (split("\n", $out)) {
+        if ($line =~ /^(\S+)\s+(.*?)\s+yes\s*$/) {
+            push(@groups, $1, $2);
+        }
+    }
+    return @groups;
+}
+
+# Parse the group list of yum and dnf4. It has a heading for each kind of
+# group, followed by indented lines with: NAME (ALIAS)
+sub ParseGroupList {
+    my ($out, $has_alias) = @_;
+    my @groups = ();
+    my $in_installed = 0;
+    foreach my $line (split("\n", $out)) {
+        if ($line =~ /^\S/) {
+            $in_installed = ($line =~ /^Installed (.* )?Groups:/i);
+        } elsif ($in_installed && $line =~ /^\s+(\S.*?)\s*$/) {
+            my $group = $1;
+            if ($has_alias && $group =~ /^(.*) \(([^()]*)\)( \[.*\])?$/) {
+                push(@groups, $1, $2);
+            } else {
+                push(@groups, $group);
+            }
+        }
+    }
+    return @groups;
+}
 
 sub TranslatePackage($) {
     my ($pkg) = @_;
