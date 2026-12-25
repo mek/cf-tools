@@ -20,7 +20,7 @@ cd cf/bin && prove -I. test-cf
 `test-cf` (Test::More) covers:
 
 - Session management (`GetSession`, old session cleanup)
-- Flag management (`SetFlags`, `CF_FLAGS` environment export)
+- Flag management (`SetFlags`, `CF_FLAGS` environment export, special characters)
 - Locking (`Cf::Lock` — acquisition, conflict, expiry, breaking,
   reused PIDs, entries from older versions, waiting, competing processes, other
   users' processes)
@@ -100,7 +100,7 @@ If `File::Temp` is unavailable, the test script fails at compile time.
 ## Current baseline (2026-12-25, Perl 5.42.3, Fedora 44)
 
 ```
-468 tests, 468 ok, 0 failures
+474 tests, 474 ok, 0 failures
 18 skips: 4 "not root", 6 "no File::chmod", 7 "no String::CRC::Cksum",
           1 "not a debian platform"
 ```

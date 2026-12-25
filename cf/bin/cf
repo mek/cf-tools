@@ -457,6 +457,16 @@ push(@EXPORT, '&boolean_op');
 # Update modal flags - each arguments if a mode flag optionally followed
 # with "=" and a value. If no value is provided sets the flag to 1.
 
+# Flags are passed to child processes in CF_FLAGS, as ":KEY=VALUE:KEY=VALUE:".
+# A ":" in a value is encoded, and so is "%" as that marks encoded characters.
+
+sub ParseFlagString($) {
+    my ($str) = @_;
+    my @settings = split(':', $str);
+    s/%(3a|25)/chr(hex($1))/gie foreach @settings;
+    return @settings;
+}
+
 sub SetFlags(@) {
     foreach my $setting (@_) {
 	next if $setting eq "";
@@ -479,7 +489,10 @@ sub SetFlags(@) {
     # Export new flags to environment
     my @new_env = ();
     foreach my $key (sort(keys(%flags))) {
-	push(@new_env, "$key=$flags{$key}") unless ($flags{$key} eq '0');
+	next if $flags{$key} eq '0';
+	my $value = $flags{$key};
+	$value =~ s/([%:])/sprintf("%%%02x", ord($1))/ge;
+	push(@new_env, "$key=$value");
     }
     my $flagstr = ":".join(':', @new_env).":";
     $ENV{CF_FLAGS} = $flagstr;
@@ -4023,7 +4036,7 @@ if ( -f $flagfile ) {
     SetFlagsFromHash(LoadVars($flagfile));
 }
 my $envflags = $ENV{CF_FLAGS};
-SetFlags(split(':', $envflags));
+SetFlags(ParseFlagString($envflags));
 
 
 sub Usage(;$$) {

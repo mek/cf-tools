@@ -4,10 +4,31 @@ Last updated: 2026-12-25
 
 ---
 
-## CF_HOST, private copies, geturl retry (2026-12-25) — latest unit
+## copy retry, run errors, syslog facility (2026-12-25) — latest unit
 
 **Authorization:** principal approved these three fixes with regression tests. One
 local commit each on `dev`, not pushed.
+
+| Bug | Fix |
+|---|---|
+| A `copy` that failed its check left a temporary file, blocking another try for 60 seconds | Removed on failure |
+| `run` reported a failed command as "Died at ..." | Reports the exit status or signal |
+| `--log syslog:FACILITY` made `cf` commands started by `cf` fail | Encode `:` and `%` in `CF_FLAGS` |
+
+**Evidence:** `perl -I. test-cf` 474 ok, 0 failures; the new tests against the old
+code: 11 failures. `sh test-rel` 41 passed; `perl -wc cf/bin/cf` 0 warnings.
+
+**Not verified:** the syslog tests use a replacement for `Sys::Syslog`, so what arrives
+in a real system log was not checked.
+
+**Next (proposed):** decide E2, whether `read_command` should stop using a shell.
+
+---
+
+## CF_HOST, private copies, geturl retry (2026-12-25)
+
+**Authorization:** principal approved these three fixes with regression tests. One
+commit each on `dev`, pushed with approval.
 
 | Bug | Fix |
 |---|---|

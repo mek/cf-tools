@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 468;
+use Test::More tests => 474;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2470,4 +2470,55 @@ EOF
     is($error->(-timeout => 20, 'false'), "command failed (false): exit status 1\n",
         "run failure: with a timeout");
     is($error->('true'), "", "run failure: none for success");
+}
+
+# --- flags: values with special characters reach child processes ---
+{
+    my $dir = "$tmpdir/flagenv";
+    mkdir($_) or die $! foreach ($dir, "$dir/lib", "$dir/lib/Sys", "$dir/t:m%3Ap");
+    # Replacement, so that tests don't write to the system log
+    Cf::RealWriteFile("$dir/lib/Sys/Syslog.pm", <<'EOF');
+package Sys::Syslog;
+use Exporter 'import';
+our @EXPORT = qw(openlog syslog closelog);
+my $facility;
+sub setlogsock { }
+sub openlog { $facility = $_[2] }
+sub closelog { }
+sub syslog {
+    open(my $fh, ">>", $ENV{FAKE_SYSLOG}) or die $!;
+    print $fh "$facility $_[2]\n";
+}
+1;
+EOF
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    my $run = sub {
+        my ($flags, @args) = @_;
+        unlink("$dir/log");
+        local %ENV = (%ENV, CF_VARDIR => "$dir/var", CF_FLAGS => $flags,
+            PERL5LIB => "$dir/lib", FAKE_SYSLOG => "$dir/log");
+        delete $ENV{CF_SESSION};
+        my $out = `$^X $cf @args 2>&1`;
+        return "$? $out" . (-f "$dir/log" ? Cf::ReadFile("$dir/log") : "");
+    };
+    # Each change is logged, followed by how to undo it
+    my $nested = "run $^X $cf";
+    is($run->("", "--log syslog:local3 $nested touch $dir/a"),
+        "0 local3 running: $^X $cf touch $dir/a\nlocal3 writing $dir/a\nlocal3 tidy $dir/a",
+        "flags: syslog facility reaches a child");
+    like($run->("", "--log syslog:local3 $nested $nested touch $dir/b"),
+        qr/^0 .*\nlocal3 writing \Q$dir\E\/b\nlocal3 tidy \S+$/s, "flags: and a child of a child");
+    is($run->("", "--log syslog $nested touch $dir/c"),
+        "0 user running: $^X $cf touch $dir/c\nuser writing $dir/c\nuser tidy $dir/c",
+        "flags: syslog without a facility");
+    like($run->(":INFORM=1:DRYRUN=1:", "touch $dir/d"), qr/^0 :info:writing/,
+        "flags: plain CF_FLAGS still works");
+    ok(!-e "$dir/d", "flags: DRYRUN from CF_FLAGS is used");
+
+    # Any flag. The name also looks like an encoded one.
+    Cf::SetFlags("TEMPDIR=$dir/t:m%3Ap");
+    my $env = $ENV{CF_FLAGS};
+    Cf::SetFlags("TEMPDIR=");
+    is((eval { join("|", grep { /^TEMPDIR/ } Cf::ParseFlagString($env)) } // "error"),
+        "TEMPDIR=$dir/t:m%3Ap", "flags: ':' and '%' in a value are kept");
 }
