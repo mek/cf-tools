@@ -4,11 +4,30 @@ Last updated: 2026-12-25
 
 ---
 
-## Findings of the container tests (2026-12-25) — latest unit
+## New command: cf maint (2026-12-25) — latest unit
+
+**Authorization:** principal asked for it. One local commit on `dev`, not pushed.
+
+**Done:** `cf maint` runs the `maint` operation of every module set up for the host that
+has one, as `cf all` does for `configure`. Both use the same lock. `maint` needs no
+registration. Script modules are skipped.
+
+**Evidence:** `perl -I. test-cf` 550 ok, 0 failures. 13 of the 16 new tests fail with the
+old code, the others confirm existing behavior. `sh test-rel` 41 passed. `perl -wc cf/bin/cf`
+0 warnings.
+
+**Not done:** no module has a `maint` yet, so the command does nothing without external
+modules.
+
+**Next (proposed):** `package:maint` and a `temp` module, see Stream 3 in `ROADMAP.md`.
+
+---
+
+## Findings of the container tests (2026-12-25)
 
 **Authorization:** principal approved running `yumpkg`, `aptpkg` and the test suite as
 root in temporary containers, an exception to `AGENTS.md`, and then fixing the four
-findings. One local commit each on `dev`, not pushed.
+findings. One commit each on `dev`, pushed with approval.
 
 - `aptpkg` missed packages that `dpkg` lists as `NAME:ARCH`.
 - `getos` did not recognize AlmaLinux and Rocky Linux. They are `rhel` now.
@@ -26,7 +45,7 @@ findings. One local commit each on `dev`, not pushed.
 **Not verified:** Rocky Linux (only the text of its release file), `account` and
 `sysvinit`, `reltag`, macOS and BSD.
 
-**Next (proposed):** update `master`, which is far behind `dev`.
+**Next:** principal decided to stay on `dev`; `master` is not updated for now.
 
 ---
 

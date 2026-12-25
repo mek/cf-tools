@@ -47,6 +47,9 @@ rm -rf "$SCRATCH"
 Operations of a module are run as `cf MODULE:OPERATION`, for example
 `cf brew:install curl`. `cf helpmodcommands MODULE` lists them.
 
+`cf all` configures all modules set up for the host. `cf maint` runs their periodic
+maintenance, for modules that have a `maint` operation.
+
 `cf helpcommands` lists the commands, `cf helpmodules` the modules, and `cf man`
 shows the manual. Use `-n` for a dry run and `-I` to see what changes.
 

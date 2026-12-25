@@ -111,7 +111,8 @@ Section names may contain letters, digits, underscores and hyphens. Any other li
 that starts with `[` and has no `=` is an error, and stops `cf` from using the file.
 Only script modules can have a hyphen in their name.
 
-`cf all` configures every module that has a section, even an empty one.
+`cf all` configures every module that has a section, even an empty one. `cf maint` runs
+the maintenance of those that have any.
 
 ```
 # PERHOST/myhost.ini example

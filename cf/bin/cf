@@ -442,6 +442,10 @@ sub GetModuleOps($) {
 	    $results{$1} = $op_briefs{$key};
 	}
     }
+    # Like configure, this needs no registration. Not all modules have it.
+    if (!defined $results{maint} && defined &{"Cf::Module::${module}::maint"}) {
+	$results{maint} = 'periodic maintenance';
+    }
     return %results;
 }
 
@@ -851,13 +855,8 @@ sub requiremodule {
 }
 push(@EXPORT, '&requiremodule');
 
-# Configure all (appropriate) services
-sub all {
-    my ($optref) = get_options({}, @_);
-
-    # Make sure we have a session.
-    GetSession();
-
+# Get names of all (appropriate) services for this host
+sub GetServices() {
     # !!! don't like this location for all services - invading the
     # otherwise independent cf service
     my $host = get_host();
@@ -867,15 +866,22 @@ sub all {
         last if (-f $svfile);
     }
 
-    my @svcs;
     if (-f $svfile) {
         # Have and old-style legacy service file - use it.
-        @svcs = split(" ", ReadFile($svfile));
-    } else {
-        # Get all modules configured for this host
-        @svcs = GetHostModules();
+        return split(" ", ReadFile($svfile));
     }
+    # Get all modules configured for this host
+    return GetHostModules();
+}
 
+# Configure all (appropriate) services
+sub all {
+    my ($optref) = get_options({}, @_);
+
+    # Make sure we have a session.
+    GetSession();
+
+    my @svcs = GetServices();
     my $lock = new Cf::Lock("all");
 
     my @failed = ();
@@ -888,6 +894,44 @@ sub all {
     }
     if (@failed) {
 	die("failed to configure: ", join(" ", @failed), "\n");
+    }
+}
+
+# Run periodic maintenance of all (appropriate) services that have any
+sub maint {
+    my ($optref) = get_options({}, @_);
+
+    # Make sure we have a session.
+    GetSession();
+
+    my @svcs = sort { $a cmp $b } GetServices();
+
+    # Same lock as all() - don't change a host in both ways at once.
+    my $lock = new Cf::Lock("all");
+
+    my @failed = ();
+    foreach my $svc (@svcs) {
+	eval {
+	    my $module = GetModule($svc);
+	    my %ops = GetModuleOps($svc);
+	    if (!$module->isa('Cf::ModuleWrap')) {
+		# Can't tell if a script knows this operation. It might ignore
+		# the name, and configure the module instead.
+		Debug("no maintenance of $svc - is a script");
+	    } elsif (!defined $ops{maint}) {
+		Debug("no maintenance of $svc - has none");
+	    } else {
+		Debug("maintenance of $svc");
+		$module->call("maint");
+	    }
+	};
+	if (my $err = $@) {
+	    push(@failed, $svc);
+	    Error("maintenance of $svc failed: $err");
+	}
+    }
+    if (@failed) {
+	die("failed maintenance: ", join(" ", @failed), "\n");
     }
 }
 
@@ -4122,7 +4166,7 @@ my %cmd_alias = (
 );
 
 # Commands that are not exported to modules.
-my %cli_only = ( 'all' => 1, 'man' => 1 );
+my %cli_only = ( 'all' => 1, 'maint' => 1, 'man' => 1 );
 
 # Get names of all commands that can be used on the command line. Exported
 # functions whose name is not purely lower case letters are only for modules.
@@ -4575,6 +4619,8 @@ cf [I<options>] I<cf-command> [I<comand-options>] [I<arg> ..]
 				    eval `cf initshellmodule $0`
    
    link src dest		Link dest to src
+   maint			Run periodic maintenance of all modules set up
+				for this host that have any
    man				Display manual page
    markchange message		log that change occured (not using cf
    				primitives - advanced use only)

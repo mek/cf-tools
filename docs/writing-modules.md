@@ -93,7 +93,8 @@ All functions listed under "Helper functions" are imported. Things to know:
 
 A function must be registered to be called as `cf <module>:<operation>`, as in
 `cf brew:install curl`. This also says what happens to its result, and gives it a
-description for `helpmodcommands`. Only `configure` needs no registration.
+description for `helpmodcommands`. Only `configure` and `maint` need
+no registration.
 
 | Declaration | On the command line |
 |---|---|
@@ -164,6 +165,29 @@ get_module("account")->require();
 
 Any operation of another module can be called the same way:
 `get_module("package")->install("nginx")`.
+
+### Maintenance
+
+A module can define `maint` for work that is due from time to time, such as updating
+packages or removing old files:
+
+```perl
+sub maint {
+    my ($o) = get_options({}, @_);
+    tidy(-recurse => 9, -mtime => 7, "/var/cache/app");
+}
+```
+
+`cf maint` runs it for every module that has a section in the host's file, in
+alphabetical order, and skips modules without it. Like `cf all` it carries on after a
+failure and reports the failed modules at the end. `cf NAME:maint` runs it for one module.
+
+- It does not configure anything first. Call `$module->require()` on what it needs.
+- `cf maint` and `cf all` never run at the same time. The second one waits for
+  `LOCK_WAIT` seconds, and then fails.
+- If it takes longer than `LOCK_EXPIRE` (an hour), another `cf all` or `cf maint` may
+  kill it. Raise that for all of them if needed.
+- Script modules are skipped, as they might ignore the operation and configure instead.
 
 ### Dry run
 

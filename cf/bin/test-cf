@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 534;
+use Test::More tests => 550;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2792,4 +2792,93 @@ EOF
     configure_package({});
     main::is(join("|", @calls), "configure|remove |install ",
         "package: real module is configured without own packages too");
+}
+
+# --- maint: maintenance of all modules of the host that have any ---
+{
+    my $dir = "$tmpdir/maint";
+    mkdir($_) or die $! foreach ($dir, map { "$dir/$_" }
+            qw(PERHOST zeta alpha bad plain script other out));
+    my $log = "$dir/out/log";
+    my $module = sub {
+        my ($name, $code) = @_;
+        Cf::RealWriteFile("$dir/$name/cf.pl", 'sub note { open(my $f, ">>", "' . $log
+            . '") or die $!; print $f "@_\n"; close($f) }' . "\n$code\n"
+            . "sub configure { note('$name configure') }");
+    };
+    $module->($_, "sub maint { note('$_ maint') }") foreach qw(alpha other);
+    $module->("zeta", "sub maint { note('zeta maint'); writefile('$dir/out/file', 'x') }"
+        . "null_op('maint', 'clean up zeta');");
+    $module->("bad", "sub maint { die \"broken\\n\" }");
+    $module->("plain", "");
+    Cf::RealWriteFile("$dir/script/configure", "#!/bin/sh\necho \"script \$1\" >>$log", 0755);
+
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    my $run = sub {
+        my ($sections, @args) = @_;
+        Cf::RealWriteFile("$dir/PERHOST/h.ini", join("", map { "[$_]\n" } @$sections));
+        unlink($log);
+        local %ENV = (%ENV, CF_PATH => $dir, CF_HOST => "h",
+            CF_VARDIR => "$dir/var", CF_FLAGS => ":LOCK_WAIT=1:");
+        delete $ENV{CF_SESSION};
+        my $out = `$^X $cf @args 2>&1`;
+        return ($?, $out, -f $log ? join("", split(/^/, Cf::RawReadFile($log))) : "");
+    };
+
+    my @good = qw(zeta plain alpha);
+    my ($rc, $out, $done) = $run->(\@good, "-n", "-I", "maint");
+    ok($rc == 0 && $out =~ m{^:info:.*$dir/out/file}m && ! -e "$dir/out/file",
+        "maint: dry run") or diag($out);
+    ($rc, $out, $done) = $run->(\@good, "maint");
+    is("$rc $out", "0 ", "maint: succeeds, and modules without it are no error");
+    is($done, "alpha maint\nzeta maint\n", "maint: runs for modules of the host only, in order");
+    ok(-f "$dir/out/file", "maint: makes changes");
+
+    ($rc, $out, $done) = $run->([qw(zeta bad missing alpha)], "maint");
+    ok($rc != 0, "maint: failure of a module gives an error status");
+    like($out, qr/maintenance of bad failed: broken/, "maint: failure is reported");
+    like($out, qr/^failed maintenance: bad missing$/m, "maint: failed modules are listed");
+    is($done, "alpha maint\nzeta maint\n", "maint: carries on after a failure");
+
+    ($rc, $out, $done) = $run->([qw(script alpha)], "maint");
+    is("$rc $done", "0 alpha maint\n", "maint: script modules are skipped");
+
+    ($rc, $out, $done) = $run->(\@good, "all");
+    is(join("", sort split(/^/, $done)), "alpha configure\nplain configure\nzeta configure\n",
+        "maint: is not run by all");
+
+    ($rc, $out, $done) = $run->(\@good, "alpha:maint");
+    is("$rc $done", "0 alpha maint\n", "maint: of one module needs no registration");
+    ($rc, $out, $done) = $run->(\@good, "plain:maint");
+    ok($rc != 0 && $out =~ /unknown operation: plain:maint/, "maint: of a module without it is refused");
+    is(join("|", map { ($run->(\@good, "helpmodcommands", $_))[1] } qw(alpha zeta plain)),
+        "configure - setup this module on host\nmaint - periodic maintenance\n|"
+        . "configure - setup this module on host\nmaint - clean up zeta\n|"
+        . "configure - setup this module on host\n", "maint: is listed for modules that have it");
+    like(($run->(\@good, "helpcommands"))[1], qr/^  maint$/m, "maint: is a listed command");
+
+    # Not while all is running
+    Cf::RealWriteFile("$dir/plain/cf.pl",
+        "sub configure { writefile('$dir/out/started', ''); sleep(1) until -e '$dir/out/stop' }");
+    Cf::RealWriteFile("$dir/PERHOST/h.ini", "[plain]\n[alpha]\n");
+    my $pid = fork();
+    die "can't fork: $!" unless defined $pid;
+    if (!$pid) {
+        delete $ENV{CF_SESSION};
+        %ENV = (%ENV, CF_PATH => $dir, CF_HOST => "h", CF_VARDIR => "$dir/var", CF_FLAGS => "");
+        open(STDOUT, ">", "/dev/null");
+        open(STDERR, ">", "/dev/null");
+        exec($^X, $cf, "all") or POSIX::_exit(1);
+    }
+    for (1 .. 100) {
+        last if -e "$dir/out/started";
+        select(undef, undef, undef, 0.1);
+    }
+    ($rc, $out, $done) = $run->([qw(plain alpha)], "maint");
+    ok($rc != 0 && $out =~ /lock all held by process $pid/ && $done !~ /maint/,
+        "maint: does not run while all is running") or diag($out);
+    Cf::RealWriteFile("$dir/out/stop", "");
+    waitpid($pid, 0);
+    ($rc, $out, $done) = $run->([qw(plain alpha)], "maint");
+    is("$rc $done", "0 alpha maint\n", "maint: runs once all is finished");
 }
