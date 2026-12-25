@@ -606,6 +606,11 @@ sub GetModule($) {
     my ($modname) = @_;
     return $modules{$modname} if defined $modules{$modname};
 
+    # Don't load code from outside the module directories.
+    if ($modname =~ m{/} || $modname =~ /^\.*\z/) {
+	die "unknown module: $modname (must be a name, not a path)\n";
+    }
+
     my $module;
     foreach my $base (GetPath()) {
         if (-f "$base/$modname/cf.pl") {

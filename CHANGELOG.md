@@ -197,6 +197,8 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   evaluated as Perl, and engine functions that modules import, such as `run`, could
   be called through any module. Only functions that the module defines itself are
   accepted now. This also applies to `call_module` and `$module->operation()`.
+- **Module names could be paths** (`cf/bin/cf`): `cf require ../dir` loaded and ran Perl
+  code from outside the module directories. Names with a `/` are refused now.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

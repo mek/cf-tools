@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 402;
+use Test::More tests => 414;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -2219,4 +2219,33 @@ EOF
             "module function: '$name' is refused") or diag($out);
         unlink("$dir/pwned");
     }
+}
+
+# --- module names must not be paths ---
+{
+    my $dir = "$tmpdir/modpath";
+    mkdir($_) or die $! foreach ($dir, "$dir/in", "$dir/in/PERHOST", "$dir/in/good",
+            "$dir/in/good/sub", "$dir/evil", "$dir/script");
+    Cf::RealWriteFile("$dir/in/PERHOST/h.ini", "");
+    Cf::RealWriteFile("$dir/in/good/cf.pl", 'print "loaded good\n"; sub configure { }');
+    Cf::RealWriteFile("$_/cf.pl", 'print "LOADED\n"; sub configure { }')
+        foreach ("$dir/evil", "$dir/in/good/sub", "$dir/in", $dir);
+    Cf::RealWriteFile("$dir/script/configure", "#!/bin/sh\necho LOADED", 0755);
+
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    my $run = sub {
+        local %ENV = (%ENV, CF_PATH => "$dir/in", CF_HOST => "h",
+            CF_VARDIR => "$dir/var", CF_FLAGS => "");
+        delete $ENV{CF_SESSION};
+        return scalar(`$^X $cf @_ 2>&1`);
+    };
+    is($run->("require", "good"), "loaded good\n", "module path: normal name works");
+    foreach my $name ("../evil", "../script", "good/sub", "good/../../evil", "./good",
+            "good/", "/$dir/evil", ".", "..", "''") {
+        my $out = $run->("require", $name);
+        ok($? != 0 && $out =~ /unknown module: / && $out !~ /loaded/i,
+            "module path: require $name is refused") or diag($out);
+    }
+    my $out = $run->("helpmodcommands", "../evil");
+    ok($? != 0 && $out !~ /loaded/i, "module path: helpmodcommands refuses it too");
 }
