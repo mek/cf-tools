@@ -76,6 +76,14 @@ if (-f $reference_group) {
 }
 
 
+# Get pattern matching the passwd or group style line of the named entry. Names
+# may contain characters that are special in patterns, such as "." or "$".
+
+sub EntryPattern {
+    my ($name) = @_;
+    return "^\Q$name\E:";
+}
+
 # Make sure local user account exists, and has the correct attributes.
 
 my %user_opts = (
@@ -234,7 +242,8 @@ sub AddUser($;$) {
 		$o->{DIR}, $o->{SHELL});
     if ($chpass) {
 	# Look up master entry for account
-	my ($old, $old2) = grep(/^$name:/, split("\n", read_file($masterpass)));
+	my $pattern = EntryPattern($name);
+	my ($old, $old2) = grep(/$pattern/, split("\n", read_file($masterpass)));
 	die "multiple accounts for $name\n" if (defined $old2);
 
 	# Insert the three extra fields from the master password entry.
@@ -260,7 +269,7 @@ sub AddUser($;$) {
 
 	my $line = join(':', @cols);
 	my $initial = changes();
-	setline("/etc/passwd", "^$name:", $line);
+	setline("/etc/passwd", EntryPattern($name), $line);
 
 	# Sync the shadow file
 	run('pwconv') if (changes($initial));
@@ -305,7 +314,8 @@ sub DeleteUser($) {
     if ($chpass) {
 	# BSD-style passwd management
 	# Look up master entry for account
-	my ($old, $old2) = grep(/^$name:/, split("\n", read_file($masterpass)));
+	my $pattern = EntryPattern($name);
+	my ($old, $old2) = grep(/$pattern/, split("\n", read_file($masterpass)));
 	die "multiple accounts for $name\n" if (defined $old2);
 
 	if (defined $old) {
@@ -315,7 +325,7 @@ sub DeleteUser($) {
 	# Assume system-v with shadow passwords
 
 	my $initial = changes();
-	deletelines("/etc/passwd", "^$name:");
+	deletelines("/etc/passwd", EntryPattern($name));
 
 	# Sync the shadow file
 	run('pwconv') if (changes($initial));
@@ -458,7 +468,7 @@ sub AddGroup($;$) {
     }
 
     my $line = join(':', $name, $o->{PASSWD}, $o->{GID}, $o->{MEMBERS});
-    setline("/etc/group", "^$name:", $line);
+    setline("/etc/group", EntryPattern($name), $line);
 }
 
 # Make sure specified user does not exist.
@@ -466,7 +476,7 @@ sub AddGroup($;$) {
 sub DeleteGroup($) {
     my ($name) = @_;
 
-    deletelines("/etc/group", "^$name:");
+    deletelines("/etc/group", EntryPattern($name));
 }
 
 

@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 316;
+use Test::More tests => 324;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -1774,4 +1774,38 @@ SCRIPT
     Cf::UntieFile(\%map);
 
     chdir($wd) or die $!;
+}
+
+# --- account: names must match exactly, not as regular expressions ---
+{
+    # Only the helper is extracted and run, not the module (see AGENTS.md)
+    my $source = Cf::RawReadFile(dirname($0) . "/../lib/cf/account/cf.pl");
+    my ($helper) = ($source =~ /^(sub EntryPattern\b.*?^\}\n)/ms);
+    my $pattern = defined $helper
+        ? eval "package AccountTest; use strict; $helper \\&EntryPattern" : undef;
+    ok($pattern, "account: pattern helper found") or diag($@);
+    # Without the helper show what the old patterns did
+    $pattern = sub { return "^$_[0]:" } unless $pattern;
+
+    my $passwd = "root:x:0\njohnxdoe:x:1001\njohn.doe:x:1002\nhost\$:x:1003";
+    is(eval { str_setline("johnxdoe:x:1001", $pattern->("john.doe"),
+                "john.doe:x:1002", "passwd") },
+        "johnxdoe:x:1001\njohn.doe:x:1002",
+        "account: adding john.doe leaves johnxdoe alone");
+    is(eval { str_setline($passwd, $pattern->("john.doe"),
+                "john.doe:x:2000", "passwd") },
+        "root:x:0\njohnxdoe:x:1001\njohn.doe:x:2000\nhost\$:x:1003",
+        "account: changing john.doe changes only that line");
+    is(str_deletelines($passwd, $pattern->("john.doe"), "passwd"),
+        "root:x:0\njohnxdoe:x:1001\nhost\$:x:1003",
+        "account: deleting john.doe leaves johnxdoe alone");
+    is(str_deletelines($passwd, $pattern->('host$'), "passwd"),
+        "root:x:0\njohnxdoe:x:1001\njohn.doe:x:1002",
+        "account: name ending in \$ is matched");
+    is(str_deletelines($passwd, $pattern->("oot"), "passwd"), $passwd,
+        "account: part of a name doesn't match");
+
+    unlike($source, qr/\^\$name:/, "account: no unquoted names in patterns");
+    my @uses = ($source =~ /EntryPattern\(\$name\)/g);
+    is(scalar(@uses), 6, "account: all lookups use the helper");
 }

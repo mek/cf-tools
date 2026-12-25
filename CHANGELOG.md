@@ -160,6 +160,10 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   the path as given, so files with the same relative path in different
   directories shared one. With `-copytype cksum` a needed copy could be skipped.
   Entries now use absolute paths; `purge` removes old relative ones.
+- **`account` could change the wrong user or group**
+  (`cf/lib/cf/account/cf.pl`): names were used as regular expressions, so
+  adding or deleting `john.doe` could replace or remove `johnxdoe` in
+  `/etc/passwd`. Names are now matched exactly.
 - **`rel` tag symlink never moved** (`cf/bin/rel`): regression from the
   `ln -sf` change above. `ln -sf` follows an existing link to a directory, so
   retagging left `TAG` on the old release and created a stray link inside it,

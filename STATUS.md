@@ -4,10 +4,40 @@ Last updated: 2026-12-25
 
 ---
 
-## run -timeout fix (2026-12-25) — latest unit
+## Checksum cache, purge and account names (2026-12-25) — latest unit
+
+**Authorization:** principal approved the checksum cache and `account` fixes
+with regression tests. The `purge` bug was found while testing the first and
+fixed with it, as clearing old cache entries depends on it. Three local commits
+on `dev`; not pushed, nor is the `run -timeout` fix below.
+
+| Bug | Fix |
+|---|---|
+| Checksum cache keyed by path as given, so a needed copy could be skipped | Key by absolute path |
+| `purge` deleted while iterating and removed almost nothing (1 of 40 entries in a probe) | Collect the keys first, for checksums and backups |
+| `account` used names as regular expressions, so `john.doe` matched `johnxdoe` | `EntryPattern()` quotes names in all six places |
+
+**Evidence:** new tests against the old code: 13 failures. With the fixes:
+`perl -I. test-cf` 324 ok, 0 failures; `sh test-rel` 41 passed;
+`perl -wc cf/bin/cf` 0 warnings.
+
+**Not verified:** the `account` module itself was not run, as `AGENTS.md`
+prohibits it. Its pattern helper was tested alone, and the module compiles.
+macOS and BSD (including the `chpass` path) are untested.
+
+**Known limit, not changed:** a cached checksum is trusted while a file's
+modification time (in seconds) is the same, so a change that keeps the time is
+not noticed.
+
+**Next (proposed):** remaining medium findings: 100 KB `read_command` limit and
+MD5 `rcopy`. Then documentation, then M6 once rescoped.
+
+---
+
+## run -timeout fix (2026-12-25)
 
 **Authorization:** principal approved the fix with a regression test. One local
-commit on `dev`; not pushed. All earlier units are on `origin/dev` (`6a06243`,
+commit on `dev`. All earlier units are on `origin/dev` (`6a06243`,
 pushed 2026-12-25 with principal approval).
 
 **Done:** `run -timeout` always stops its timer. Before, a command that failed
