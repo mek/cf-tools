@@ -4,7 +4,18 @@ Last updated: 2026-12-30
 
 ---
 
-## Module #BRIEF: descriptions (2026-12-30) — latest unit
+## Commit record (2026-12-30) — latest unit
+
+The five units below are committed on `dev` as (oldest first):
+`f8ffa94` setline (ticket `5dd2c92c`), `38d5f0d` rel clone (`1bc0d409`),
+`515706b` helpmodules (`37cde6c5`), `b89eedc` Ubuntu getos (`245f35fb`),
+`10ce588` #BRIEF: descriptions (`3757814d`). Their sections below were
+written while the changes were still uncommitted; push status is tracked
+on the tracker's `Handoff/cf-tools` page.
+
+---
+
+## Module #BRIEF: descriptions (2026-12-30)
 
 **Authorization:** principal asked to draft the missing #BRIEF: messages;
 ticket `3757814d` (created for this unit). Work on `dev`, uncommitted; no
