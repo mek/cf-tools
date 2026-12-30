@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 605;
+use Test::More tests => 610;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -3136,4 +3136,27 @@ EOF
     ok(!-e "$dir/written", "flags: dry run reaches child processes despite a cf-flags file");
     $run->("");
     ok(-e "$dir/written", "flags: and they make changes otherwise");
+}
+
+# --help and -? are successful help requests and exit 0; usage errors exit 1
+{
+    my $dir = "$tmpdir/help";
+    mkdir($_) or die $! foreach ($dir, "$dir/var", "$dir/inputs");
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    my $run = sub {
+        local %ENV = (%ENV, CF_PATH => "$dir/inputs",
+            CF_VARDIR => "$dir/var", CF_FLAGS => "");
+        delete $ENV{CF_SESSION};
+        my $out = `$^X $cf @_ 2>&1`;
+        return ($? >> 8, $out);
+    };
+    my ($rc, $out) = $run->("--help");
+    is($rc, 0, "--help exits with status 0");
+    like($out, qr/run 'cf helpcommands'/, "--help prints usage");
+    ($rc, $out) = $run->("'-?'");
+    is($rc, 0, "-? exits with status 0");
+    ($rc, $out) = $run->("nosuchcommand");
+    is($rc, 1, "bad command still exits with status 1");
+    ($rc, $out) = $run->();
+    is($rc, 1, "no command still exits with status 1");
 }

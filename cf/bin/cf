@@ -4188,7 +4188,7 @@ sub CommandSub($) {
 }
 
 sub Main() {
-    Usage(1) if ($ARGV[0] eq '-?' or $ARGV[0] eq '--help');
+    Usage(0) if ($ARGV[0] eq '-?' or $ARGV[0] eq '--help');
     my ($cmd, @args) = Cf::parse_args(@ARGV);
     Usage(1) if (!defined $cmd);
 

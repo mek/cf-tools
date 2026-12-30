@@ -271,6 +271,10 @@ No public release has ever been made. This changelog begins at `Unreleased`.
 - **`rel tag` accepted unknown releases** (`cf/bin/rel`): a mistyped name set
   the tag to release 0 and exited 0. It now fails with "release does not
   exist" and changes nothing.
+- **`cf --help` exited with status 1** (`cf/bin/cf`): a successful help request
+  used `Usage(1)`, the path for usage errors. `--help` and `-?` now exit 0; a
+  bad command or no command still exits 1. Five regression tests in
+  `cf/bin/test-cf`. Total: 610 Perl tests + 41 rel tests.
 - **Missing `remove` operation in `aptpkg` and `yumpkg`** — `package/cf.pl`
   calls `$svc_realpkg->remove()` but neither module defined it, causing a
   crash on `package:remove` and `package:configure` with unwanted packages.

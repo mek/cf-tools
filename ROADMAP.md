@@ -216,7 +216,6 @@ and have not been reproduced.
 - With `BerkeleyDB`, two processes may be able to take the same lock.†
 - `helpmodules` never shows descriptions, even for modules with a `#BRIEF:` line.
 - `setline` on an empty file leaves a blank first line.
-- `--help` exits with status 1.
 - On Ubuntu `getos` reports the Debian version it is based on, such as
   `debian-bookworm/sid`.
 
