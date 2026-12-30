@@ -306,6 +306,11 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   working there. Tests use the real files from the official ubuntu:22.04 and
   debian:12 images; the M5 dispatcher test now expects the ubuntu mapping.
   Total: 621 Perl tests + 46 rel tests.
+- **`#BRIEF:` descriptions added to all modules** (`cf/lib/cf/*/cf.pl`):
+  every module now carries a one-line `#BRIEF:` description as its first
+  line, drafted from its own header comments, so `cf helpmodules` shows
+  real descriptions. Seven regression tests in `cf/bin/test-cf`, one per
+  module. Total: 628 Perl tests + 46 rel tests.
 - **Missing `remove` operation in `aptpkg` and `yumpkg`** — `package/cf.pl`
   calls `$svc_realpkg->remove()` but neither module defined it, causing a
   crash on `package:remove` and `package:configure` with unwanted packages.

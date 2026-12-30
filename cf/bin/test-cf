@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 621;
+use Test::More tests => 628;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -3244,4 +3244,18 @@ EOF
         "helpmodules: no extra blank line after description");
     like($out, qr/^plainmod - $/m,
         "helpmodules: module without #BRIEF: keeps empty description");
+}
+
+# Every real module carries a #BRIEF: line, shown by helpmodules
+{
+    my $dir = "$tmpdir/briefs";
+    mkdir($dir) or die $!;
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    local %ENV = (%ENV, CF_VARDIR => "$dir/var", CF_FLAGS => "");
+    delete $ENV{CF_PATH};
+    delete $ENV{CF_SESSION};
+    my $out = `$^X $cf helpmodules 2>&1`;
+    foreach my $m (qw(account aptpkg brew package sysvinit temp yumpkg)) {
+        like($out, qr/^\Q$m\E - \S/m, "helpmodules: $m shows a #BRIEF: description");
+    }
 }

@@ -1,3 +1,4 @@
+#BRIEF: Remove old files from temporary directories
 use strict;
 use Cwd ();
 

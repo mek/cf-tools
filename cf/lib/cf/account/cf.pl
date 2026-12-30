@@ -1,3 +1,4 @@
+#BRIEF: Manage local user accounts and groups
 # Local account management.
 
 use strict;

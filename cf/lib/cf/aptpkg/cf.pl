@@ -1,3 +1,4 @@
+#BRIEF: Manage packages with apt and dpkg (Debian and Ubuntu)
 use strict;
 use File::Basename;
 

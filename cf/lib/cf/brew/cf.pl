@@ -1,3 +1,4 @@
+#BRIEF: Manage packages with Homebrew on macOS
 use strict;
 
 my $required = $this_vars->{required} // "";

@@ -1,3 +1,4 @@
+#BRIEF: Dispatch package operations to the OS package module
 use strict;
 
 my $required = $this_vars->{required} // "";

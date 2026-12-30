@@ -1,3 +1,4 @@
+#BRIEF: Control system services through SysV init scripts
 use strict;
 
 my $services = $this_vars->{services} // "";

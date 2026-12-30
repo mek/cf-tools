@@ -1,3 +1,4 @@
+#BRIEF: Manage packages with yum and dnf (Fedora, RHEL and clones)
 use strict;
 use File::Basename;
 

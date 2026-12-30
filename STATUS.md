@@ -4,7 +4,39 @@ Last updated: 2026-12-30
 
 ---
 
-## Ubuntu getos detection (2026-12-30) — latest unit
+## Module #BRIEF: descriptions (2026-12-30) — latest unit
+
+**Authorization:** principal asked to draft the missing #BRIEF: messages;
+ticket `3757814d` (created for this unit). Work on `dev`, uncommitted; no
+push. The four units below are also still uncommitted.
+
+**Done:** every module in `cf/lib/cf/` now carries a one-line `#BRIEF:`
+description as its first line, drafted from the module's own header
+comments. `cf helpmodules` shows them. Seven regression tests in
+`cf/bin/test-cf` (plan 621 → 628), one per module.
+
+**Evidence:**
+- Before: all seven new tests failed (empty descriptions).
+- After: `cd cf/bin && perl -I. test-cf` 628 ok, 0 failures;
+  `cd cf/bin && sh test-rel` 46 passed, 0 failed; `perl -wc cf/bin/cf`
+  0 warnings. Manual `cf helpmodules` lists all seven modules with their
+  descriptions.
+
+**Drafted texts** (principal to review; changes are uncommitted):
+- account: Manage local user accounts and groups
+- aptpkg: Manage packages with apt and dpkg (Debian and Ubuntu)
+- brew: Manage packages with Homebrew on macOS
+- package: Dispatch package operations to the OS package module
+- sysvinit: Control system services through SysV init scripts
+- temp: Remove old files from temporary directories
+- yumpkg: Manage packages with yum and dnf (Fedora, RHEL and clones)
+
+**Next (proposed):** _checksum lock; CI needs push sign-off, yumpkg reltag
+needs a container-test exception.
+
+---
+
+## Ubuntu getos detection (2026-12-30)
 
 **Authorization:** principal asked to continue with Ubuntu getos; ticket
 `245f35fb`. Work on `dev`, uncommitted; no push. The setline, rel clone and
