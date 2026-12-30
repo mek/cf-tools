@@ -2,6 +2,8 @@
 
 Rules for AI agents (and humans) working in this repository.
 
+Read in @TRACKER.md for additional information in maintaining the repository
+
 ## Canonical references
 
 | Concern | Canonical file |
