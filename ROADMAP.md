@@ -229,7 +229,6 @@ and have not been reproduced.
 **`rel`**
 - `rel sync` misses an edit that keeps the size and falls in the same second as
   the previous sync.
-- `rel clone` of an unknown name creates an empty release.
 
 ## Open decisions (require principal)
 

@@ -4,7 +4,39 @@ Last updated: 2026-12-30
 
 ---
 
-## `setline` on an empty file (2026-12-30) — latest unit
+## `rel clone` of an unknown name (2026-12-30) — latest unit
+
+**Authorization:** principal chose "continue with rel clone next"; ticket
+`1bc0d409`. Work on `dev`, uncommitted; no push. The setline unit below is
+also still uncommitted.
+
+**Done:** `rel clone <unknown tag>` called `Op_lookup`, which returns 0 for
+an unknown tag name (needed by `sync` to start a first tree), and created
+a new empty release with exit 0. The clone command now checks that the
+source release exists and fails with "release does not exist" before
+creating anything. `Op_clone` itself is unchanged, so `sync`'s bootstrap
+still works. Five regression tests in `cf/bin/test-rel` (plan 41 → 46),
+two of which pin the sync bootstrap.
+
+**Evidence:**
+- Before the fix: reproduced manually (`clone nosuchtag` created empty
+  release 2, exit 0); the three new clone tests failed (exit 0, no stderr
+  message, release dir + log line created); the two sync bootstrap tests
+  passed.
+- After: `cd cf/bin && sh test-rel` 46 passed, 0 failed;
+  `cd cf/bin && perl -I. test-cf` 614 ok, 0 failures; `sh -n rel` OK.
+  Manual: clone nosuchtag exit 1, clone 99 exit 1, clone 1 and clone
+  current work, sync bootstrap on a fresh tree works.
+
+**Not verified:** shells other than this machine's `sh` (as with the rest
+of `rel`).
+
+**Next (proposed):** helpmodules, Ubuntu getos, _checksum lock; CI needs
+push sign-off, yumpkg reltag needs a container-test exception.
+
+---
+
+## `setline` on an empty file (2026-12-30)
 
 **Authorization:** principal asked to work through the remaining tickets;
 this unit is ticket `5dd2c92c`. Work on `dev`, uncommitted; no push.

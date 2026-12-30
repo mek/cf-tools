@@ -380,7 +380,19 @@ fi
 # commands after Op_new).
 cmd=$1; shift
 case "$cmd" in
-    new|clone|tag|sync|lookup|maintain)
+    clone)
+        # Only a release that exists can be cloned. Op_lookup gives 0 for an
+        # unknown tag name - Op_sync needs that to start a first tree through
+        # Op_clone - and set -e stops us for an unknown number. Fail before
+        # creating anything.
+        clone_base=`Op_lookup "${1:-current}"`
+        if [ -z "$clone_base" ] || [ ! -d "$reldir/$clone_base" ]
+        then
+            Fail "release does not exist: ${1:-current}"
+        fi
+        Op_clone "$@"
+        ;;
+    new|tag|sync|lookup|maintain)
         Op_$cmd "$@"
         ;;
     *)

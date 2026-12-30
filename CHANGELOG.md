@@ -280,6 +280,13 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   line, and `-prepend` gave a trailing one. An empty file now gets exactly
   the given line in both cases. Four regression tests in `cf/bin/test-cf`;
   all four failed before the fix. Total: 614 Perl tests + 41 rel tests.
+- **`rel clone` of an unknown name created an empty release** (`cf/bin/rel`):
+  `Op_lookup` returns 0 for an unknown tag name (so `sync` can start a first
+  tree), and the clone command turned that into a new empty release with
+  exit 0. Clone now fails with "release does not exist" before creating
+  anything; `Op_clone` is unchanged, so `sync`'s first-tree bootstrap still
+  works and is now pinned by tests. Five regression tests in
+  `cf/bin/test-rel`. Total: 614 Perl tests + 46 rel tests.
 - **Missing `remove` operation in `aptpkg` and `yumpkg`** — `package/cf.pl`
   calls `$svc_realpkg->remove()` but neither module defined it, causing a
   crash on `package:remove` and `package:configure` with unwanted packages.

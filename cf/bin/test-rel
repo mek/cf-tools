@@ -32,7 +32,7 @@ check() {
     fi
 }
 
-echo "1..41"
+echo "1..46"
 
 #--- Test: new creates release 1 ---
 result=$("$REL_SCRIPT" new)
@@ -86,6 +86,19 @@ if "$REL_SCRIPT" clone 99 2>/dev/null; then
 else
     ok "clone: nonexistent source exits non-zero"
 fi
+
+#--- Test: clone unknown tag name fails and creates nothing ---
+before="$(ls -A "$RELDIR" | wc -l) $(wc -l < "$RELDIR/log")"
+if "$REL_SCRIPT" clone nosuchtag 2>"$SCRATCH/err"; then
+    not_ok "clone: unknown tag name should fail"
+else
+    ok "clone: unknown tag name exits non-zero"
+fi
+grep -q "release does not exist: nosuchtag" "$SCRATCH/err" \
+    && ok "clone: unknown tag name error on stderr" \
+    || not_ok "clone: unknown tag name error on stderr"
+after="$(ls -A "$RELDIR" | wc -l) $(wc -l < "$RELDIR/log")"
+check "clone: failed clone creates no files" "$after" "$before"
 
 #--- Test: command injection blocked ---
 if "$REL_SCRIPT" 'new;id' 2>/dev/null; then
@@ -180,6 +193,17 @@ check "spaces: new works with spaced RELDIR" "$result" "1"
 "$REL_SCRIPT" tag 1 current
 result=$("$REL_SCRIPT" lookup current)
 check "spaces: tag/lookup works" "$result" "1"
+
+#--- Test: sync on a fresh tree still bootstraps ---
+# Op_clone gives 0 for an unknown tag so sync can start a first tree; the
+# clone command guard must not break that path.
+export RELDIR="$SCRATCH/fresh"
+mkdir -p "$SCRATCH/src2"
+echo "x" > "$SCRATCH/src2/f"
+"$REL_SCRIPT" sync "$SCRATCH/src2" current first
+result=$("$REL_SCRIPT" lookup first)
+check "sync: fresh tree bootstrap tags release" "$result" "1"
+check "sync: fresh tree bootstrap content" "$(cat "$RELDIR/first/f")" "x"
 
 echo ""
 echo "Passed: $PASS, Failed: $FAIL"
