@@ -214,8 +214,6 @@ and have not been reproduced.
   `cf` copying files fails if that takes longer than `LOCK_WAIT`.†
 - A cached checksum is trusted while the modification time is unchanged.†
 - With `BerkeleyDB`, two processes may be able to take the same lock.†
-- On Ubuntu `getos` reports the Debian version it is based on, such as
-  `debian-bookworm/sid`.
 
 **Modules**
 - `yumpkg` misses a change by another program in the same second as the previous

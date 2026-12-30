@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 617;
+use Test::More tests => 621;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -780,6 +780,60 @@ foreach (["AlmaLinux release 9.9 (Chartreuse Bobcat)", "rhel 9.9"],
     is(join(" ", eval { Cf::ParseRedhatRelease("$line\n") }), $expect, "getos(): $line");
 }
 
+# getos() — Ubuntu is identified by /etc/os-release, not misreported as
+# Debian with the version it is based on. Samples are the real files from
+# the official ubuntu:22.04 and debian:12 images.
+{
+    Cf::SetFlags('DRYRUN=0');
+    my $dir = "$tmpdir/osrelease";
+    mkdir($dir) or die $!;
+    Cf::RealWriteFile("$dir/ubuntu-os-release", <<'OSRELEASE');
+PRETTY_NAME="Ubuntu 22.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="22.04"
+VERSION="22.04.5 LTS (Jammy Jellyfish)"
+VERSION_CODENAME=jammy
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=jammy
+OSRELEASE
+    # Ubuntu's own /etc/debian_version names the Debian release it is based on.
+    Cf::RealWriteFile("$dir/ubuntu-debian_version", "bookworm/sid");
+    my ($name, $version) = eval { Cf::GetLinuxOS("$dir/absent",
+        "$dir/ubuntu-debian_version", "$dir/ubuntu-os-release") };
+    is($name, "ubuntu", "getos(): Ubuntu name comes from os-release") or diag($@);
+    is($version, "22.04", "getos(): Ubuntu version is VERSION_ID, not debian_version");
+
+    # Debian itself keeps reading /etc/debian_version (real debian:12 files).
+    Cf::RealWriteFile("$dir/debian-os-release", <<'OSRELEASE');
+PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
+NAME="Debian GNU/Linux"
+VERSION_ID="12"
+VERSION="12 (bookworm)"
+VERSION_CODENAME=bookworm
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"
+OSRELEASE
+    Cf::RealWriteFile("$dir/debian-debian_version", "12.15");
+    ($name, $version) = eval { Cf::GetLinuxOS("$dir/absent",
+        "$dir/debian-debian_version", "$dir/debian-os-release") };
+    is(join(" ", $name, $version), "debian 12.15",
+        "getos(): Debian still reads debian_version") or diag($@);
+
+    # /etc/redhat-release still takes precedence over os-release.
+    Cf::RealWriteFile("$dir/redhat-release", "Fedora release 44 (Forty Four)");
+    ($name, $version) = eval { Cf::GetLinuxOS("$dir/redhat-release",
+        "$dir/ubuntu-debian_version", "$dir/ubuntu-os-release") };
+    is(join(" ", $name, $version), "fedora 44",
+        "getos(): redhat-release takes precedence over os-release") or diag($@);
+}
+
 # gettemp() — @args[0] fixed to $args[0].
 {
     my $tmp_path = gettemp("$tmpdir/somefile");
@@ -1170,7 +1224,7 @@ EOF_M3SCRIPT
     # it loads and returns a ModuleWrap, on others it dies.
     my $osname = getos("name");
     my $pkg = eval { Cf::GetModule("package") };
-    if ($osname =~ /^(rhel|redhat|fedora|debian|darwin)$/) {
+    if ($osname =~ /^(rhel|redhat|fedora|debian|ubuntu|darwin)$/) {
         ok(!$@ && $pkg, "M5 package: loads on supported OS ($osname)") or diag("load error: $@");
         is(ref($pkg), 'Cf::ModuleWrap', "M5 package: returns Cf::ModuleWrap");
     } else {
@@ -1182,8 +1236,8 @@ EOF_M3SCRIPT
     # Source inspection: dispatch table and delegation (stable across platforms)
     like($pkg_source, qr/\$osname =~ \/\^\(rhel\|redhat\|fedora\)\$\/\) \{\s*\$svc_realpkg = get_module\("yumpkg"\)/,
         "M5 package: maps rhel, redhat and fedora to yumpkg");
-    like($pkg_source, qr/\$osname eq "debian".*?get_module\("aptpkg"\)/s,
-        "M5 package: maps debian to aptpkg");
+    like($pkg_source, qr/\$osname =~ \/\^\(debian\|ubuntu\)\$\/\) \{\s*\$svc_realpkg = get_module\("aptpkg"\)/,
+        "M5 package: maps debian and ubuntu to aptpkg");
     like($pkg_source, qr/\$osname eq "darwin".*?get_module\("brew"\)/s,
         "M5 package: maps darwin to brew");
     like($pkg_source, qr/no package system for /,

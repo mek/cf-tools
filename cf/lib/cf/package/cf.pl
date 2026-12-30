@@ -8,7 +8,7 @@ my $osname = getos("name");
 my $svc_realpkg;
 if ($osname =~ /^(rhel|redhat|fedora)$/) {
     $svc_realpkg = get_module("yumpkg");
-} elsif ($osname eq "debian") {
+} elsif ($osname =~ /^(debian|ubuntu)$/) {
     $svc_realpkg = get_module("aptpkg");
 } elsif ($osname eq "darwin") {
     $svc_realpkg = get_module("brew");

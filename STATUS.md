@@ -4,7 +4,46 @@ Last updated: 2026-12-30
 
 ---
 
-## `helpmodules` descriptions (2026-12-30) — latest unit
+## Ubuntu getos detection (2026-12-30) — latest unit
+
+**Authorization:** principal asked to continue with Ubuntu getos; ticket
+`245f35fb`. Work on `dev`, uncommitted; no push. The setline, rel clone and
+helpmodules units below are also still uncommitted.
+
+**Done:** on linux without `/etc/redhat-release`, `getos` read only
+`/etc/debian_version`, so Ubuntu was reported as `debian-bookworm/sid` (the
+Debian release it is based on). Detection is now factored into `GetLinuxOS`,
+which also reads `/etc/os-release` and reports `ubuntu` with its own
+`VERSION_ID` when `ID=ubuntu`; Debian still reads `/etc/debian_version` and
+`/etc/redhat-release` still takes precedence. `package` maps `ubuntu` to
+`aptpkg` (without this, package would die on Ubuntu). Four regression tests
+use the real files from the official ubuntu:22.04 and debian:12 images
+(fetched with docker); the M5 dispatcher test now expects the ubuntu mapping.
+`docs/writing-modules.md` notes the ubuntu name.
+
+**Evidence:**
+- Before the fix: the four new getos tests and the updated M5 test failed
+  (5 of 621 planned). The misreporting itself follows from the old code,
+  which read only `/etc/debian_version`.
+- After: `cd cf/bin && perl -I. test-cf` 621 ok, 0 failures;
+  `cd cf/bin && sh test-rel` 46 passed, 0 failed; `perl -wc cf/bin/cf`
+  0 warnings. Live check on this Fedora 45 host: `cf getos` still reports
+  name=fedora, version=45, os=fedora-45, platform=fedora-45-x86_64, matching
+  /etc/redhat-release. One test fixture bug found and fixed along the way
+  (RealWriteFile adds its own trailing newline).
+
+**Not verified:** end-to-end on a real Ubuntu system (this host is Fedora).
+Proposed: run `cf getos` in a disposable ubuntu:22.04 container, which needs
+the principal's exception to AGENTS.md (cf as root), as earlier container
+units did. Other Debian derivatives (Mint, Pop!_OS) still report as debian —
+unchanged behavior, possible future tickets.
+
+**Next (proposed):** _checksum lock; CI needs push sign-off, yumpkg reltag
+needs a container-test exception.
+
+---
+
+## `helpmodules` descriptions (2026-12-30)
 
 **Authorization:** principal chose "continue directly"; ticket `37cde6c5`.
 Work on `dev`, uncommitted; no push. The setline and rel clone units below

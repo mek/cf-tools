@@ -295,6 +295,17 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   regression tests in `cf/bin/test-cf`. Note: no module in this repository
   has a `#BRIEF:` line yet, so real output is unchanged until modules add
   them. Total: 617 Perl tests + 46 rel tests.
+- **Ubuntu was misreported as Debian** (`cf/bin/cf`, `cf/lib/cf/package/cf.pl`):
+  on linux without `/etc/redhat-release`, `getos` read only
+  `/etc/debian_version`, which on Ubuntu names the Debian release it is based
+  on (`bookworm/sid`), so the OS came out as `debian-bookworm/sid`. Detection
+  is now factored into `GetLinuxOS`, which also reads `/etc/os-release` and
+  reports `ubuntu` with its own `VERSION_ID` when `ID=ubuntu`; Debian still
+  reads `/etc/debian_version`, and `/etc/redhat-release` still takes
+  precedence. `package` maps `ubuntu` to `aptpkg` so package operations keep
+  working there. Tests use the real files from the official ubuntu:22.04 and
+  debian:12 images; the M5 dispatcher test now expects the ubuntu mapping.
+  Total: 621 Perl tests + 46 rel tests.
 - **Missing `remove` operation in `aptpkg` and `yumpkg`** — `package/cf.pl`
   calls `$svc_realpkg->remove()` but neither module defined it, causing a
   crash on `package:remove` and `package:configure` with unwanted packages.

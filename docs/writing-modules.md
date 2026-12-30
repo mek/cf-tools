@@ -312,7 +312,7 @@ Options of `run`: `-user NAME` (error if `cf` can't switch to that user),
 
 | Function | Purpose |
 |---|---|
-| `getos([PART])` | `name`, `version`, `class`, `cpu`, `os`, `all` or `platform`. The name is `rhel` on CentOS, AlmaLinux and Rocky Linux too |
+| `getos([PART])` | `name`, `version`, `class`, `cpu`, `os`, `all` or `platform`. The name is `rhel` on CentOS, AlmaLinux and Rocky Linux too, and `ubuntu` on Ubuntu (read from `/etc/os-release`) |
 | `get_host()` | Name used to find this host's configuration |
 | `get_hostname()` | Real host name |
 | `get_uname()` | Output of `uname`. Prefer `getos` |

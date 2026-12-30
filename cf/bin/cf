@@ -3735,6 +3735,46 @@ sub ParseRedhatRelease {
     return ($osname, $version);
 }
 
+# Get the fields of an /etc/os-release file (freedesktop standard) from its
+# text. Values may be in double quotes; the quotes are removed.
+
+sub ParseOSRelease {
+    my ($text) = @_;
+    my %field;
+    foreach my $line (split(/\n/, $text)) {
+	next unless $line =~ /^([A-Z][A-Z_0-9]*)=(.*)$/;
+	my ($key, $value) = ($1, $2);
+	$value =~ s/^"(.*)"$/$1/;
+	$field{$key} = $value;
+    }
+    return %field;
+}
+
+# Detect the linux OS name and version from the release files. The paths are
+# arguments so tests can point this at samples; getos passes the real files.
+# /etc/os-release identifies derivatives such as Ubuntu, which
+# /etc/debian_version alone would misreport as Debian with its base version.
+
+sub GetLinuxOS {
+    my ($rhat_file, $deb_file, $osrelease_file) = @_;
+    my ($osname, $version) = ('unknown', 'unknown');
+    if ( -f $rhat_file ) {
+	($osname, $version) = ParseRedhatRelease(ReadFile($rhat_file));
+    } else {
+	my %rel;
+	%rel = ParseOSRelease(ReadFile($osrelease_file)) if -f $osrelease_file;
+	my $id = defined $rel{ID} ? $rel{ID} : '';
+	if ($id eq 'ubuntu') {
+	    $osname = 'ubuntu';
+	    $version = defined $rel{VERSION_ID} ? $rel{VERSION_ID} : 'unknown';
+	} elsif ( -f $deb_file ) {
+	    $osname = 'debian';
+	    $version = ReadFile($deb_file);
+	}
+    }
+    return ($osname, $version);
+}
+
 sub getos {
     my ($optref, $key) = get_options(\%parse_opt, @_);
     $key = "os" unless defined $key;
@@ -3748,13 +3788,9 @@ sub getos {
 	if ( $class eq 'linux' ) {
 	    my $rhat_file = '/etc/redhat-release';
 	    my $deb_file = '/etc/debian_version';
+	    my $osrelease_file = '/etc/os-release';
 
-	    if ( -f $rhat_file ) {
-		($osname, $version) = ParseRedhatRelease(ReadFile($rhat_file));
-	    } elsif ( -f $deb_file ) {
-		$osname = 'debian';
-		$version = ReadFile($deb_file);
-	    }
+	    ($osname, $version) = GetLinuxOS($rhat_file, $deb_file, $osrelease_file);
 	    ($cpu) = split(" ", read_command("uname -m"));
 
 	    my ($majorversion) = split(/\./, $version);
