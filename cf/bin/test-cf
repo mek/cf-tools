@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 614;
+use Test::More tests => 617;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -3170,4 +3170,24 @@ EOF
     is($rc, 1, "bad command still exits with status 1");
     ($rc, $out) = $run->();
     is($rc, 1, "no command still exits with status 1");
+}
+
+# helpmodules shows #BRIEF: descriptions
+{
+    my $dir = "$tmpdir/helpmod";
+    mkdir($_) or die $! foreach ($dir, "$dir/var");
+    Cf::RealWriteFile("$dir/inputs/briefmod/cf.pl",
+        "#BRIEF: a brief description\nsub configure { }\n1;\n");
+    Cf::RealWriteFile("$dir/inputs/plainmod/cf.pl", "sub configure { }\n1;\n");
+    my $cf = Cwd::abs_path(dirname($0)) . "/cf";
+    local %ENV = (%ENV, CF_PATH => "$dir/inputs",
+        CF_VARDIR => "$dir/var", CF_FLAGS => "");
+    delete $ENV{CF_SESSION};
+    my $out = `$^X $cf helpmodules 2>&1`;
+    like($out, qr/^briefmod - a brief description$/m,
+        "helpmodules: shows #BRIEF: description");
+    unlike($out, qr/briefmod - a brief description\n\n/,
+        "helpmodules: no extra blank line after description");
+    like($out, qr/^plainmod - $/m,
+        "helpmodules: module without #BRIEF: keeps empty description");
 }

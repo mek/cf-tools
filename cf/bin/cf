@@ -556,9 +556,12 @@ sub helpmodules {
             my $module = basename(dirname($script));
             if (!defined $modbriefs{$module}) {
                 open(FILE, "<$script") or die "can't open $module: $!\n";
-                my ($brief) = grep("^#BRIEF:", split(<FILE>));
-                $brief =~ s/^#BRIEF: *//;
-                $modbriefs{$module} = $brief;
+                my ($brief) = grep(/^#BRIEF:/, <FILE>);
+                if (defined $brief) {
+                    chomp($brief);
+                    $brief =~ s/^#BRIEF: *//;
+                }
+                $modbriefs{$module} = $brief // "";
             }
         }
     }

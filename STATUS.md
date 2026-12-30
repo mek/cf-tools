@@ -4,7 +4,40 @@ Last updated: 2026-12-30
 
 ---
 
-## `rel clone` of an unknown name (2026-12-30) — latest unit
+## `helpmodules` descriptions (2026-12-30) — latest unit
+
+**Authorization:** principal chose "continue directly"; ticket `37cde6c5`.
+Work on `dev`, uncommitted; no push. The setline and rel clone units below
+are also still uncommitted.
+
+**Done:** `helpmodules` read briefs with `grep("^#BRIEF:", split(<FILE>))`,
+which never sees the file's lines, so every module printed an empty
+description even with a `#BRIEF:` line. Now the lines are read directly,
+chomped, and the prefix stripped; modules without `#BRIEF:` still print an
+empty description. Three regression tests in `cf/bin/test-cf` (plan 614 →
+617).
+
+**Evidence:**
+- Before the fix: reproduced manually (`mymod - ` with empty description
+  despite `#BRIEF: test module brief`); a Perl one-liner confirmed
+  `split(<FILE>)` yields undef; new test 615 failed, the other two new
+  tests passed.
+- After: `cd cf/bin && perl -I. test-cf` 617 ok, 0 failures;
+  `cd cf/bin && sh test-rel` 46 passed, 0 failed; `perl -wc cf/bin/cf`
+  0 warnings. Manual: `mymod - test module brief` (single newline),
+  `plainmod - ` unchanged.
+
+**Open:** no module in this repository has a `#BRIEF:` line (checked all of
+git history), so real `cf helpmodules` output is unchanged until modules
+add them. Proposed: draft `#BRIEF:` lines for the modules, pending the
+principal's approval of the texts.
+
+**Next (proposed):** Ubuntu getos, _checksum lock; CI needs push sign-off,
+yumpkg reltag needs a container-test exception.
+
+---
+
+## `rel clone` of an unknown name (2026-12-30)
 
 **Authorization:** principal chose "continue with rel clone next"; ticket
 `1bc0d409`. Work on `dev`, uncommitted; no push. The setline unit below is

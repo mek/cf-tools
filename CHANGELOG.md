@@ -287,6 +287,14 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   anything; `Op_clone` is unchanged, so `sync`'s first-tree bootstrap still
   works and is now pinned by tests. Five regression tests in
   `cf/bin/test-rel`. Total: 614 Perl tests + 46 rel tests.
+- **`helpmodules` never showed `#BRIEF:` descriptions** (`cf/bin/cf`): the
+  brief was read with `grep("^#BRIEF:", split(<FILE>))`, which never sees
+  the file's lines, so every module printed an empty description. Now the
+  lines are read directly, chomped, and the prefix stripped; modules
+  without a `#BRIEF:` line still print an empty description. Three
+  regression tests in `cf/bin/test-cf`. Note: no module in this repository
+  has a `#BRIEF:` line yet, so real output is unchanged until modules add
+  them. Total: 617 Perl tests + 46 rel tests.
 - **Missing `remove` operation in `aptpkg` and `yumpkg`** — `package/cf.pl`
   calls `$svc_realpkg->remove()` but neither module defined it, causing a
   crash on `package:remove` and `package:configure` with unwanted packages.
