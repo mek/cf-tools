@@ -7,7 +7,7 @@ BEGIN {
     my $scriptdir = $FindBin::Bin;
     push(@INC, "$scriptdir/lib/perl");
 }
-use Test::More tests => 610;
+use Test::More tests => 614;
 use English qw( -no_match_vars );
 use File::Temp;
 use File::stat;
@@ -479,6 +479,17 @@ ok(Cf::IsExcluded( [
     `echo foo=1 >>$tmp`;
     eval { setline($tmp, "^foo=", "foo=hi"); };
     ok($@,  "setline(), multiple lines (should throw error)");
+
+    # Empty file: exactly the given line, no blank line before or after
+    Cf::RealWriteFile($tmp, "");
+    setline($tmp, "^bar=", "bar=0");
+    is(Cf::ReadFile($tmp), "bar=0", "setline(), empty file: no leading blank line");
+    is(Cf::RawReadFile($tmp), "bar=0\n", "setline(), empty file: exact content");
+
+    Cf::RealWriteFile($tmp, "");
+    setline(-prepend=>1, $tmp, "^my=", "my=none");
+    is(Cf::ReadFile($tmp), "my=none", "setline(), empty file prepend: no trailing blank line");
+    is(Cf::RawReadFile($tmp), "my=none\n", "setline(), empty file prepend: exact content");
 
     # Cleanup
     Cf::RealRemoveTree($tmp);

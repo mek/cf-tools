@@ -275,6 +275,11 @@ No public release has ever been made. This changelog begins at `Unreleased`.
   used `Usage(1)`, the path for usage errors. `--help` and `-?` now exit 0; a
   bad command or no command still exits 1. Five regression tests in
   `cf/bin/test-cf`. Total: 610 Perl tests + 41 rel tests.
+- **`setline` on an empty file left a blank line** (`cf/bin/cf`): adding a
+  line to an empty file built `"" . "\n" . line`, giving a leading blank
+  line, and `-prepend` gave a trailing one. An empty file now gets exactly
+  the given line in both cases. Four regression tests in `cf/bin/test-cf`;
+  all four failed before the fix. Total: 614 Perl tests + 41 rel tests.
 - **Missing `remove` operation in `aptpkg` and `yumpkg`** — `package/cf.pl`
   calls `$svc_realpkg->remove()` but neither module defined it, causing a
   crash on `package:remove` and `package:configure` with unwanted packages.

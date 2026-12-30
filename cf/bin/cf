@@ -3264,7 +3264,9 @@ sub StrSetLine($$$$;$) {
     my $new = $str;
     my $subs = ($new =~ s/$pattern/$line/mg);
     if ($subs == 0) {
-	if ($prepend) {
+	if ($new eq "") {
+	    $new = $line;
+	} elsif ($prepend) {
 	    $new = "$line\n" . $new;
 	} else {
 	    $new .= "\n" . $line;

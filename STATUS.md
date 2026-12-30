@@ -4,7 +4,32 @@ Last updated: 2026-12-30
 
 ---
 
-## `cf --help` exit status (2026-12-30) — latest unit
+## `setline` on an empty file (2026-12-30) — latest unit
+
+**Authorization:** principal asked to work through the remaining tickets;
+this unit is ticket `5dd2c92c`. Work on `dev`, uncommitted; no push.
+
+**Done:** `StrSetLine` built the new content of an empty file as
+`"\n" . $line` (append) or `"$line\n" . ""` (prepend), so `setline` on an
+empty file left a leading blank line, and `-prepend` a trailing one. An
+empty file now gets exactly the given line in both cases. Four regression
+tests added to `cf/bin/test-cf` (plan 610 → 614).
+
+**Evidence:**
+- Before the fix: new tests 78-81 failed (got `"\nbar=0"`, `"\nbar=0\n"`,
+  `"my=none\n"`, `"my=none\n\n"`); the other 610 passed.
+- After: `cd cf/bin && perl -I. test-cf` 614 ok, 0 failures;
+  `cd cf/bin && sh test-rel` 41 passed, 0 failed; `perl -wc cf/bin/cf`
+  0 warnings.
+
+**Not verified:** nothing platform-specific; string handling only.
+
+**Next (proposed):** the remaining six tickets; CI needs push sign-off for
+the workflow file, yumpkg reltag needs a container-test exception.
+
+---
+
+## `cf --help` exit status (2026-12-30)
 
 **Authorization:** principal picked ticket `23cadb77` ("cf --help exits with
 status 1") from the eight tickets created this session on the tracker. Work
