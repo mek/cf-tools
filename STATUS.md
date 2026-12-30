@@ -1,8 +1,90 @@
 # Status
 
-Last updated: 2026-12-25
+Last updated: 2026-12-30
 
 ---
+
+## `cf --help` exit status (2026-12-30) — latest unit
+
+**Authorization:** principal picked ticket `23cadb77` ("cf --help exits with
+status 1") from the eight tickets created this session on the tracker. Work
+done on `dev`, uncommitted; no push.
+
+**Done:** `cf --help` and `cf -?` called `Usage(1)`, the usage-error path, so a
+successful help request exited 1. They now call `Usage(0)`. A bad command or
+no command still exits 1. Five regression tests added to `cf/bin/test-cf`
+(plan 605 → 610).
+
+**Evidence:**
+- Before the fix: `cf --help` exited 1 (reproduced with scratch
+  `CF_VARDIR`/`CF_PATH`); new tests 606 and 608 failed, the other 608 passed.
+- After: `cd cf/bin && perl -I. test-cf` 610 ok, 0 failures;
+  `cd cf/bin && sh test-rel` 41 passed, 0 failed; `perl -wc cf/bin/cf`
+  0 warnings. Manual: `--help` 0, `-?` 0, bad command 1, no command 1.
+
+**Not verified:** nothing platform-specific; the change is exit-code only.
+Usage text still goes to stderr (unchanged, outside the ticket's scope).
+
+**Next (proposed):** the remaining seven tickets; C3 (CI) needs push
+sign-off, the yumpkg reltag ticket needs a container-test exception.
+
+---
+
+## Session Handoff (2026-12-26)
+
+### Declaration (Intent & Authorization)
+
+**Objective (session):** set up the `cf-tools` subsystem on the `mek-tracker`
+Fossil tracker, as the principal asked, following the new `TRACKER.md`.
+**Authorization:** tracker wiki writes and this `STATUS.md` update. No commit,
+push, ticket creation or ticket status change was requested or made.
+
+### Assertive (Verified State)
+
+- `server_info` on the `mek-tracker` MCP server: repository
+  `/home/mek/FOSSIL/mek-tracker.fossil`, fossil-mcp 0.5.0, Fossil 2.28, user
+  `dent42`. This is the tracker `TRACKER.md` names; it is the only tracker
+  connector available.
+- The tracker was empty: `wiki_list` returned no pages, `wiki_read` found no
+  `Home`, `Project/cf-tools` or `Handoff/cf-tools`, and `ticket_list` /
+  `ticket_ready` returned no tickets.
+- Created `Project/cf-tools` (purpose, location, build/test, conventions,
+  links), `Handoff/cf-tools`, and the session log
+  `Session/cf-tools/Session-2026-12-26-1657`.
+- The principal confirmed the tracker home page is `Mek Tracker`; added a
+  `Subsystems` list on it linking to `Project/cf-tools` via an explicit
+  `/wiki?name=...` URL (markdown shortcut brackets do not render as links;
+  verified with `fossil test-markdown-render` on Fossil 2.28).
+- `TRACKER.md` corrected with the principal: the home page is `Mek Tracker`
+  (not `Home`), the working-copy check uses git commands (the repo is git,
+  only the tracker is Fossil), tracker operations go through the MCP tools
+  only, and wiki links need explicit `/wiki?name=...` URLs.
+- Working copy at session start: `dev` in sync with `origin/dev` at `fbf57dc`;
+  uncommitted `AGENTS.md` modification and untracked `TRACKER.md`,
+  `BOOTSTRAP.md`, `BUILD.md`, all dated 2026-12-26 (the principal's
+  tracker-setup edits). Still uncommitted; this session did not touch them.
+
+### Directive (Next Bounded Step)
+
+**Recommended (proposed, not approved):** the principal opens the first
+`cf-tools` tickets, or asks an agent to draft them with `ticket_create`
+(type, `subsystem: cf-tools`, checkable acceptance criteria); work is then
+picked with `ticket_ready`. Open question for the principal: whether to write
+shared conventions on the tracker home page (`Mek Tracker`), which now lists
+the subsystems.
+
+### Expressive (Risks & Drift)
+
+- `TRACKER.md` and the `AGENTS.md` pointer to it are uncommitted; a partial
+  commit would separate the tracker rules from the repo that follows them.
+- Session logs and the hand-off now live on the tracker (`TRACKER.md`); this
+  file remains the repo's canonical status per `AGENTS.md`.
+
+### Commissive (Durable Obligations)
+
+- Keep `Project/cf-tools`, `Handoff/cf-tools` and the `Session/cf-tools/`
+  pages current per `TRACKER.md`; agents set tickets to `Review` with
+  evidence, people close them.
 
 ## Session Handoff (2026-12-25)
 
